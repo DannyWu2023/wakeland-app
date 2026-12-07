@@ -2,7 +2,7 @@
 // 一律「先上網抓最新的，抓不到才用存著的」，改版後下次打開就是新版，不會卡在舊版。
 // Google 的 API／登入請求完全不經過這裡。
 
-const CACHE = 'wakeland-shell-v1';
+const CACHE = 'wakeland-shell-v2';
 const SHELL = [
   './',
   'index.html',
@@ -39,8 +39,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  // cache: 'no-cache'：每次都跟伺服器確認一次（沒改過的檔案伺服器只回「沒變」，不會重新下載），
+  // 不然瀏覽器會先拿自己快取裡還沒過期的舊檔（GitHub Pages 會讓檔案快取 10 分鐘）。
+  // 開頁面的那種請求（navigate）不能帶設定直接重送，所以改用網址重抓。
+  const fresh = request.mode === 'navigate'
+    ? fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : fetch(request, { cache: 'no-cache' });
   event.respondWith(
-    fetch(request)
+    fresh
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();

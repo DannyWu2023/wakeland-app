@@ -344,8 +344,7 @@ main { padding: 12px 16px 0; }
   padding: 0 12px 6px;
   border-bottom: 1.5px solid var(--line);
 }
-.tile-name { display: inline-flex; align-items: center; gap: 5px; font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
-.tile-icon { flex: none; width: 1.25em; height: 1.25em; }
+.tile-name { font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
 .tile-head .badge { max-width: 100%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .tile-product {
   color: var(--brown); font-weight: 700; font-size: 14px; overflow-wrap: anywhere;

@@ -26,12 +26,12 @@ const ICONS = {
 };
 
 const TABS = [
-  { id: 'board', label: '生產', icon: ICONS.board, views: [new BoardView()] },
-  { id: 'material', label: '原料', icon: ICONS.material,
+  { id: 'board', label: '生產排程', icon: ICONS.board, views: [new BoardView()] },
+  { id: 'material', label: '原料庫存', icon: ICONS.material,
     views: [new MaterialStorageView(), new MaterialCalcView()], segments: ['原料庫存', '原料計算'] },
-  { id: 'product', label: '產品', icon: ICONS.product, views: [new ProductStorageView()] },
-  { id: 'mold', label: '模具', icon: ICONS.mold, views: [new MoldOutView()] },
-  { id: 'finish', label: '紀錄', icon: ICONS.finish, views: [new FinishRecordView()] },
+  { id: 'product', label: '產品庫存', icon: ICONS.product, views: [new ProductStorageView()] },
+  { id: 'mold', label: '模具紀錄', icon: ICONS.mold, views: [new MoldOutView()] },
+  { id: 'finish', label: '生產紀錄', icon: ICONS.finish, views: [new FinishRecordView()] },
 ];
 
 const els = {

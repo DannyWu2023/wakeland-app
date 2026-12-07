@@ -1,0 +1,528 @@
+// 主畫面（生產排程）：Production 分頁，只看不改。
+//
+// 分頁結構（跟電腦版 MainWindow 一樣）：
+//   第 1 列：Production | 150c | 180b | ... | 850 | task
+//   第 2 列：ing   —— 機台有沒有在跑（TRUE 時電腦版的機台按鈕是綠字）
+//   第 3 列：note  —— 機台備註
+//   第 4 列起：每台機台的排程項目，一格一個（task 欄是「待安排」，手機版不顯示）
+// 項目的底色是電腦版右鍵「變色」的標記。
+
+import { esc } from '../util.js';
+
+// 總覽畫面分左右兩列，各自由上往下排：左邊 B廠、右邊 A廠
+const LEFT_COLUMN = ['90', '120', '128', '150a', '180a', '180b', '150c'];
+const RIGHT_COLUMN = ['250a', '250b', '398', '568', '850'];
+const MACHINES = [...LEFT_COLUMN, ...RIGHT_COLUMN];
+const STOP_MARKS = ['停機', '暫停'];
+
+// 電腦版 ListWidgetItem 的前綴顏色
+const PREFIX_CLASS = { '#': 'it-group', '@': 'it-at', '!': 'it-alert', '~': 'it-tilde', '-': 'it-dash' };
+
+// 機台清單裡的分隔線（電腦版插入的是 28 個「-」）；至少 3 個，避免把單獨一個「-」當成分隔線
+const CUT_LINE = /^[-—─–_]{3,}$/;
+
+function isSeparator(text) {
+  const t = text.trim();
+  return t.length > 0 && /^[-—–_ ]+$/.test(t);
+}
+
+function isStop(text) {
+  return STOP_MARKS.some((m) => text.includes(m));
+}
+
+function isProduct(text) {
+  const t = text.trim();
+  return Boolean(t) && !PREFIX_CLASS[t[0]] && !isSeparator(t);
+}
+
+export function parseProduction(sheet) {
+  const values = sheet?.values || [];
+  const colors = sheet?.colors || [];
+  const header = (values[0] || []).map((h) => String(h).trim().toLowerCase());
+  const column = (key) => {
+    const c = header.indexOf(key);
+    if (c < 0) return null;
+    const cell = (r) => String(values[r]?.[c] ?? '');
+    const items = [];
+    for (let r = 3; r < values.length; r++) {
+      const text = cell(r);
+      if (!text.trim()) continue;
+      // 「----------------------------」分隔線以下的訂單，手機版主畫面不顯示
+      if (CUT_LINE.test(text.trim())) break;
+      items.push({ text, color: colors[r]?.[c] || null });
+    }
+    return { key, running: cell(1).trim().toUpperCase() === 'TRUE', note: cell(2).trim(), items };
+  };
+  const empty = (key) => ({ key, running: false, note: '', items: [] });
+  return { machines: MACHINES.map((key) => column(key) || empty(key)) };
+}
+
+/** 「#5556@31hr,12/8」→ { qty: '5556', hours: '31hr', date: '12/8' }（日期可能沒有）；看不懂回傳 null */
+function parseGroupHeader(text) {
+  const m = String(text || '').trim()
+    .match(/^#\s*([\d,.]+)\s*@\s*([\d.]+\s*hr)\s*(?:[,，]\s*(.+))?$/i);
+  return m ? { qty: m[1], hours: `${m[2].replace(/\s*hr$/i, '').trim()}hr`, date: (m[3] || '').trim() } : null;
+}
+
+/** 機台卡片上的摘要：目前在做什麼、第一組的數量／時數、有沒有暫停 */
+function summarize(machine) {
+  let group = '';
+  let stop = '';
+  for (const item of machine.items) {
+    const t = item.text.trim();
+    if (isStop(t) && !stop) stop = t.replace(/^@/, '');
+    if (t.startsWith('#') && !group) group = t.slice(1);
+    if (isProduct(t)) {
+      const lines = t.split('\n');
+      const offset = lines[0].trim().startsWith('排產日') ? 1 : 0;
+      const qty = lines.find((l) => /^\s*q\s*[:：]/i.test(l));
+      return {
+        product: lines[offset] || '',
+        material: lines[offset + 1] || '',
+        qty: qty ? qty.replace(/^\s*q\s*[:：]\s*/i, '') : '',
+        group,
+        stop,
+      };
+    }
+  }
+  return { product: '', material: '', qty: '', group, stop };
+}
+
+function label(key) {
+  return key.toUpperCase();
+}
+
+const QTY_LINE = /^\s*q\s*[:：]\s*(.*)$/i;
+
+/** 分組用的品名：第一行是「排產日…」時，品名在下一行（同電腦版 DropInList._product_key） */
+function productKey(text) {
+  const lines = text.trim().split('\n').map((l) => l.trim());
+  if (lines[0]?.startsWith('排產日')) lines.shift();
+  return lines[0] || '';
+}
+
+/** 「q: 2500-529+3600」→ 5571，加減都算（同電腦版 _parse_quantity_expr）；沒有數量回傳 null */
+function quantityOf(text) {
+  for (const line of text.split('\n')) {
+    const m = line.match(QTY_LINE);
+    if (!m) continue;
+    let total = 0;
+    for (const n of m[1].matchAll(/[+-]?\d+(?:\.\d+)?/g)) total += Math.trunc(Number(n[0]));
+    return total;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------
+// Mold Info 查表：單重（算「用量」）跟產品資料卡連結（「mold_info」欄）
+// 用量：數量 × 單重(g) ÷ 25000（一包 25 公斤）
+// ---------------------------------------------------------------------
+const GRAMS_PER_BAG = 25000;
+let moldRows = [];   // [{ name: 產品名稱(小寫), weight: 單重或 null, link: 資料卡網址或 '' }]，setData 時建好
+
+function buildMoldRows(sheet) {
+  const values = sheet?.values || [];
+  const header = (values[0] || []).map((h) => String(h).trim());
+  let nameCol = header.indexOf('產品名稱');
+  if (nameCol < 0) nameCol = header.indexOf('mold_name');
+  const weightCol = header.indexOf('重量');
+  // 欄名用「包含」比對，同電腦版 ProductInfoCardWindow 的 LINK_COLUMN_KEYWORDS
+  const linkCol = header.findIndex((h) => h.toLowerCase().includes('mold_info'));
+  if (nameCol < 0) return [];
+  const list = [];
+  for (const row of values.slice(1)) {
+    const name = String(row[nameCol] ?? '').trim();
+    if (!name) continue;
+    const weight = weightCol < 0 ? NaN : Number(String(row[weightCol] ?? '').replace(/,/g, '').trim());
+    const link = linkCol < 0 ? '' : String(row[linkCol] ?? '').trim();
+    list.push({
+      name: name.toLowerCase(),
+      weight: Number.isFinite(weight) && weight > 0 ? weight : null,
+      // 只接受 http(s) 網址，儲存格裡寫的其他東西不當成連結
+      link: /^https?:\/\//i.test(link) ? link : '',
+    });
+  }
+  return list;
+}
+
+/**
+ * 品名對應的 Mold Info 值：先找名稱完全相同、而且有這個值的那一列，
+ * 找不到再用「品名包含在產品名稱裡」比對（同電腦版用量預測、雙擊開資料卡）
+ */
+function moldValue(product, field) {
+  const key = String(product || '').trim().toLowerCase();
+  if (!key || key === '-') return null;
+  const rows = moldRows.filter((row) => row[field]);
+  const hit = rows.find((row) => row.name === key) || rows.find((row) => row.name.includes(key));
+  return hit ? hit[field] : null;
+}
+
+function unitWeightOf(product) {
+  return moldValue(product, 'weight');
+}
+
+/** 品名：Mold Info 有資料卡連結的話做成連結，點了直接開資料卡 */
+function productHtml(name, className) {
+  const link = moldValue(name, 'link');
+  const text = esc(name);
+  return `<div class="${className}">${link
+    ? `<a class="card-link" href="${esc(link)}" target="_blank" rel="noopener" data-card>${text}</a>`
+    : text}</div>`;
+}
+
+/** 「用量: n包」那一行；數量或單重查不到就不顯示。無條件進位到小數點第一位，不低估用料 */
+function usageField(product, qty) {
+  const weight = unitWeightOf(product);
+  const count = Number(String(qty ?? '').replace(/,/g, ''));
+  if (weight === null || !String(qty ?? '').trim() || !Number.isFinite(count)) return ['用量', '', ''];
+  const bags = Math.ceil((count * weight / GRAMS_PER_BAG) * 10) / 10;
+  return ['用量', `${bags}包`, 'big'];
+}
+
+/** 數量後面加單位：「5556」→「5556pcs」；不是純數字（例如寫了文字）就原樣顯示 */
+function pcs(value) {
+  const text = String(value ?? '').trim();
+  return /^[\d,.]+$/.test(text) ? `${text}pcs` : text;
+}
+
+/** 完成日的顏色：就是今天的話綠色粗體，其他灰字。日期寫法是「12/8」（月/日） */
+function dueTone(text) {
+  const m = String(text || '').match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
+  if (!m) return 'muted';
+  const today = new Date();
+  return Number(m[1]) === today.getMonth() + 1 && Number(m[2]) === today.getDate() ? 'today' : 'muted';
+}
+
+/** 「原料／數量／總時間／完成日」那幾行，首頁卡片跟機台明細共用同一個格式 */
+function fieldListHtml(fields, extraClass = '') {
+  const rows = fields.filter(([, value]) => value);
+  if (!rows.length) return '';
+  return `<dl class="tile-fields${extraClass ? ` ${extraClass}` : ''}">${rows.map(([k, v, tone, raw]) =>
+    `<div${tone ? ` class="${tone}"` : ''}><dt>${esc(k)}:</dt><dd>${esc(v)}${raw ? ` <span class="raw">(${esc(raw)})</span>` : ''}</dd></div>`).join('')}</dl>`;
+}
+
+/** 把一則訂單拆開：排產日、品名、原料、數量（原式與加總）、其餘的 remark 行 */
+function parseOrder(text) {
+  const lines = text.trim().split('\n');
+  const schedule = lines[0].trim().startsWith('排產日') ? [lines.shift()] : [];
+  const name = lines.shift() || '';
+  const material = lines.shift() || '';
+  let qtyRaw = '';
+  const remarks = [];
+  for (const line of lines) {
+    const m = line.match(QTY_LINE);
+    if (m && !qtyRaw) qtyRaw = m[1].trim();
+    else if (line.trim()) remarks.push(line);
+  }
+  const qty = qtyRaw ? quantityOf(`q: ${qtyRaw}`) : null;
+  return { schedule, name, material, qtyRaw, qty, remarks };
+}
+
+/** 數量欄：顯示加總；原本是「2500-544+3600」這種算式的話，原式放在後面括號裡 */
+function qtyField(order) {
+  if (order.qty === null) return ['數量', pcs(order.qtyRaw), 'big', ''];
+  const total = String(order.qty);
+  return ['數量', pcs(total), 'big', /[+-]/.test(order.qtyRaw) ? order.qtyRaw : ''];
+}
+
+/** remark（~交期~ 灰字、其他備註紅字）與排產日（綠字），跟電腦版的顏色一樣 */
+function remarksHtml(order) {
+  return order.remarks.map((line) => (/^~.*~$/.test(line.trim())
+    ? `<div class="it-due">${esc(line)}</div>`
+    : `<div class="it-note">${esc(line)}</div>`)).join('');
+}
+
+function scheduleHtml(order) {
+  return order.schedule.map((line) => `<div class="it-schedule">${esc(line)}</div>`).join('');
+}
+
+/** 單筆訂單卡片：格式跟首頁一樣（品名 + 原料／數量／總時間／完成日），remark 留著 */
+function orderCardHtml(item, header) {
+  const order = parseOrder(item.text);
+  const style = item.color ? ` style="background:${esc(item.color)}"` : '';
+  return `
+    <li class="it it-order"${style}>
+      ${scheduleHtml(order)}
+      ${productHtml(order.name, 'it-name')}
+      ${fieldListHtml([
+        ['原料', order.material, 'big'],
+        qtyField(order),
+        usageField(order.name, order.qty),
+        ['總時間', header?.hours, 'muted'],
+        ['完成日', header?.date, dueTone(header?.date)],
+      ], 'lg')}
+      ${remarksHtml(order)}
+    </li>`;
+}
+
+/** 一個排程項目 → HTML（配色跟電腦版主畫面一樣） */
+function itemHtml(item) {
+  const text = item.text;
+  const style = item.color ? ` style="background:${esc(item.color)}"` : '';
+  if (isSeparator(text)) return '<li class="it-sep" aria-hidden="true"></li>';
+  const prefix = PREFIX_CLASS[text.trim()[0]];
+  if (prefix) return `<li class="it ${prefix}"${style}>${esc(text.trim())}</li>`;
+  const lines = text.trim().split('\n');
+  // 第一行是「排產日…」的話用綠字，品名、材質各往下挪一行
+  const offset = lines[0].trim().startsWith('排產日') ? 1 : 0;
+  const body = lines.map((line, i) => {
+    if (i < offset) return `<div class="it-schedule">${esc(line)}</div>`;
+    if (i === offset) return productHtml(line, 'it-name');
+    if (i === offset + 1) return `<div class="it-material">${esc(line)}</div>`;
+    if (QTY_LINE.test(line)) return `<div class="it-qty">${esc(line)}</div>`;
+    if (/^~.*~$/.test(line.trim())) return `<div class="it-due">${esc(line)}</div>`;
+    return `<div class="it-note">${esc(line)}</div>`;
+  }).join('');
+  return `<li class="it it-order"${style}>${body}</li>`;
+}
+
+/**
+ * 把排程切成一段一段：連續、品名相同的訂單（2 筆以上）合成一組，其餘各自一段。
+ * 跟電腦版一樣，碰到「#」彙總、品名不同就斷開；中間夾的分隔線／「!」「-」等標註
+ * 不會切斷這一組（標註跟著收進組裡）
+ */
+function groupItems(items) {
+  const blocks = [];
+  let i = 0;
+  while (i < items.length) {
+    const text = items[i].text;
+    if (!isProduct(text)) {
+      blocks.push({ item: items[i], index: i });
+      i++;
+      continue;
+    }
+    const key = productKey(text);
+    const members = [];
+    let j = i;
+    let lastOrder = i;
+    while (j < items.length) {
+      const t = items[j].text.trim();
+      if (t.startsWith('#')) break;
+      if (isProduct(t)) {
+        if (productKey(t) !== key) break;
+        lastOrder = j;
+      }
+      j++;
+    }
+    // 尾巴的標註不屬於這一組（例如組後面那條分隔線），留給下一段
+    for (let k = i; k <= lastOrder; k++) members.push(items[k]);
+    const orders = members.filter((m) => isProduct(m.text));
+    if (orders.length >= 2) {
+      blocks.push({ group: true, key, members, orders, index: i });
+    } else {
+      members.forEach((m, n) => blocks.push({ item: m, index: i + n }));
+    }
+    i = lastOrder + 1;
+  }
+  return blocks;
+}
+
+function groupHtml(block, machineKey, open, header) {
+  const orders = block.orders.map((o) => parseOrder(o.text));
+  const quantities = orders.map((o) => o.qty);
+  const sum = quantities.every((q) => q === null)
+    ? '' : String(quantities.reduce((total, q) => total + (q || 0), 0));
+  const marked = block.members.some((m) => m.color);
+  const id = `${machineKey}|${block.index}|${block.key}`;
+  // 展開後每一筆只列自己的數量跟 remark（品名、原料跟上面一樣，不重複）
+  const members = block.members.map((item) => {
+    if (!isProduct(item.text)) return itemHtml(item);
+    const order = parseOrder(item.text);
+    const style = item.color ? ` style="background:${esc(item.color)}"` : '';
+    return `
+      <li class="it it-order"${style}>
+        ${scheduleHtml(order)}
+        ${fieldListHtml([qtyField(order), usageField(block.key, order.qty)], 'lg')}
+        ${remarksHtml(order)}
+      </li>`;
+  }).join('');
+  return `
+    <li class="it-fold${marked ? ' has-mark' : ''}">
+      <details data-fold="${esc(id)}"${open ? ' open' : ''}>
+        <summary>
+          <div class="fold-main">
+            ${productHtml(block.key, 'it-name')}
+            ${fieldListHtml([
+              ['原料', orders[0].material, 'big'],
+              ['數量', pcs(header?.qty || sum), 'big'],
+              usageField(block.key, header?.qty || sum),
+              ['總時間', header?.hours, 'muted'],
+              ['完成日', header?.date, dueTone(header?.date)],
+            ], 'lg')}
+            <div class="fold-meta">${orders.length} 筆</div>
+          </div>
+          <span class="fold-caret" aria-hidden="true"></span>
+        </summary>
+        <ul class="items fold-items">${members}</ul>
+      </details>
+    </li>`;
+}
+
+/** 機台名稱前面的小圖示：簡化的射出成型機（鎖模、射出單元、料斗、底座一條線），線條風格同底部選單 */
+const MACHINE_ICON = '<svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+  + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+  + '<rect x="2.5" y="10" width="8" height="8" rx="1"/>'
+  + '<rect x="12.5" y="13" width="9" height="5" rx="1"/>'
+  + '<path d="M10.5 15.5h2"/>'
+  + '<path d="M14.5 6.5h5L17 10.5z"/><path d="M17 10.5V13"/>'
+  + '<path d="M2 18h20"/>'
+  + '</svg>';
+
+export class BoardView {
+  constructor() {
+    this.title = '生產排程';
+    // Mold Info 用來查單重（算「用量」）跟產品資料卡連結
+    this.sheets = [{ name: 'Production', colors: true }, { name: 'Mold Info', colors: false }];
+    this.selected = null;   // 正在看哪一台機台（null = 總覽）
+    this.openFolds = new Set();   // 使用者展開了哪幾組（重新整理資料後維持展開）
+  }
+
+  mount(root) {
+    root.innerHTML = '<div class="board"></div>';
+    this.el = root.querySelector('.board');
+    this.el.addEventListener('click', (event) => {
+      // 品名 → 開產品資料卡（新分頁），不要同時開機台明細或展開／收合那一組
+      const card = event.target.closest('[data-card]');
+      if (card) {
+        event.preventDefault();
+        window.open(card.href, '_blank', 'noopener');
+        return;
+      }
+      const tile = event.target.closest('[data-machine]');
+      if (tile) {
+        this.selected = tile.dataset.machine;
+        this.render();
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (event.target.closest('[data-back]')) {
+        this.selected = null;
+        this.render();
+      }
+    });
+    // 格子是 role="button" 的 div，鍵盤 Enter／空白鍵也要能點
+    this.el.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (!event.target.matches?.('[data-machine]')) return;
+      event.preventDefault();
+      event.target.click();
+    });
+    // <details> 的 toggle 事件不會往上傳，要用 capture 才收得到
+    this.el.addEventListener('toggle', (event) => {
+      const fold = event.target.closest?.('[data-fold]');
+      if (!fold) return;
+      if (fold.open) this.openFolds.add(fold.dataset.fold);
+      else this.openFolds.delete(fold.dataset.fold);
+    }, true);
+  }
+
+  setData(sheets) {
+    moldRows = buildMoldRows(sheets['Mold Info']);
+    this.data = parseProduction(sheets.Production);
+    this.render();
+  }
+
+  render() {
+    if (!this.data) return;
+    if (this.selected) {
+      const machine = this.data.machines.find((m) => m.key === this.selected);
+      if (machine) {
+        this.el.innerHTML = this.detailHtml(machine);
+        return;
+      }
+      this.selected = null;
+    }
+    this.el.innerHTML = this.overviewHtml();
+  }
+
+  overviewHtml() {
+    const tile = (m, place) => {
+      const s = summarize(m);
+      let status = '';
+      // 暫停／停機用灰色（模具「未回廠」的紅色標籤不受影響）
+      if (s.stop) status = `<span class="badge badge-pause">${esc(s.stop)}</span>`;
+      else if (m.running) status = '<span class="badge badge-run">運轉中</span>';
+      // 數量／總時間／完成日取自這一組上方的「#數量@時數hr,日期」彙總；
+      // 沒有彙總的話，數量改用第一筆訂單的 q（加減算出來）
+      const header = parseGroupHeader(s.group ? `#${s.group}` : '');
+      let qty = header?.qty || '';
+      if (!qty && s.qty) {
+        const sum = quantityOf(`q: ${s.qty}`);
+        qty = sum === null ? s.qty : String(sum);
+      }
+      // 原料、數量、總時間黑字；完成日綠字（同電腦版「#」彙總那一行的綠）
+      const body = s.product
+        ? `${productHtml(s.product, 'tile-product')}
+           ${fieldListHtml([
+             ['原料', s.material, 'big clip'],
+             ['數量', pcs(qty), 'big'],
+             usageField(s.product, qty),
+             ['總時間', header?.hours, 'muted'],
+             ['完成日', header?.date, dueTone(header?.date)],
+           ])}`
+        : '<div class="tile-empty">沒有排程</div>';
+      return `
+        <div class="tile" role="button" tabindex="0" data-machine="${esc(m.key)}" style="${place}">
+          <div class="tile-head"><span class="tile-name">${MACHINE_ICON}${esc(label(m.key))}</span>${status}</div>
+          ${body}
+          ${m.note ? `<div class="tile-note">${esc(m.note)}</div>` : ''}
+        </div>`;
+    };
+    // 兩廠排在同一個格線裡（第 1 列是廠名，第 2 列起一台一格），
+    // 每一列一樣高，所以沒有排程的機台格子也跟旁邊的一樣大
+    const column = (keys, col) => keys
+      .map((key) => this.data.machines.find((m) => m.key === key))
+      .filter(Boolean)
+      .map((m, i) => tile(m, `grid-column:${col};grid-row:${i + 2}`)).join('');
+    return `
+      <div class="tiles">
+        <section class="tile-col" aria-labelledby="plant-b">
+          <h3 class="plant-head" id="plant-b" style="grid-column:1;grid-row:1">B廠</h3>${column(LEFT_COLUMN, 1)}
+        </section>
+        <section class="tile-col" aria-labelledby="plant-a">
+          <h3 class="plant-head" id="plant-a" style="grid-column:2;grid-row:1">A廠</h3>${column(RIGHT_COLUMN, 2)}
+        </section>
+      </div>`;
+  }
+
+  detailHtml(machine) {
+    // 「@」項目（例如「@暫停,12/14生產」）不列在下面，改顯示在機台名稱旁邊（同首頁灰色標籤）
+    const stop = summarize(machine).stop;
+    let head = '<span class="badge">未運轉</span>';
+    if (stop) head = `<span class="badge badge-pause">${esc(stop)}</span>`;
+    else if (machine.running) head = '<span class="badge badge-run">運轉中</span>';
+    const shown = machine.items.filter((item) => !item.text.trim().startsWith('@'));
+    const note = machine.note ? `<div class="machine-note">${esc(machine.note)}</div>` : '';
+    // 「#數量@時數hr,日期」那一行不單獨顯示，拆成數量／總時間／完成日放進它下面那一筆訂單；
+    // 連續、品名相同的訂單預設摺疊成一組（同電腦版），點一下展開
+    let header = null;
+    const blocks = groupItems(shown).map((block) => {
+      if (block.group) {
+        const html = groupHtml(block, machine.key,
+          this.openFolds.has(`${machine.key}|${block.index}|${block.key}`), header);
+        header = null;
+        return html;
+      }
+      const text = block.item.text.trim();
+      if (text.startsWith('#')) {
+        header = parseGroupHeader(text);
+        return '';
+      }
+      if (isProduct(text)) {
+        const html = orderCardHtml(block.item, header);
+        header = null;
+        return html;
+      }
+      return itemHtml(block.item);
+    }).join('');
+    const items = shown.length
+      ? `<ul class="items">${blocks}</ul>`
+      : '<p class="empty">沒有排程</p>';
+    return `
+      <div class="detail-head">
+        <button class="back" type="button" data-back>‹ 全部機台</button>
+        <h2>${esc(label(machine.key))}</h2>${head}
+      </div>
+      ${note}${items}`;
+  }
+}

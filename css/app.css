@@ -1,0 +1,508 @@
+/* Wakeland 生產管理（手機版） */
+
+:root {
+  --bg: #f6f5f2;
+  --card: #ffffff;
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --line: #e6e4df;
+  --accent: #2e7d32;          /* 運轉中、主要按鈕：跟電腦版的綠一致 */
+  --accent-soft: #e3efe3;
+  --brown: #8b4513;           /* 訂單品名：電腦版主畫面的暖棕色 */
+  --red: #c8140b;
+  --red-soft: #f9e4e2;
+  --orange: #d9730d;
+  --blue: #1f4fd1;
+  --radius: 14px;
+  --tabbar-h: 58px;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
+}
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+code { font-size: 0.9em; background: #eceae5; padding: 1px 5px; border-radius: 4px; }
+.muted { color: var(--muted); }
+
+/* ---------- 上方標題列 ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px 10px 18px;
+  background: rgba(246, 245, 242, 0.92);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-text { flex: 1; min-width: 0; }
+.topbar h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.01em; }
+.stamp { font-size: 12px; color: var(--muted); min-height: 17px; }
+.icon-btn {
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--text);
+  cursor: pointer;
+}
+.icon-btn:active { background: rgba(0, 0, 0, 0.06); }
+.icon-btn svg { width: 24px; height: 24px; }
+.icon-btn.spinning svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .icon-btn.spinning svg { animation: none; opacity: 0.5; } }
+
+/* ---------- 原料：庫存／計算 切換 ---------- */
+.segment-bar { padding: 10px 16px 0; }
+.segmented {
+  display: flex;
+  background: #e8e6e1;
+  border-radius: 10px;
+  padding: 3px;
+}
+.segmented button {
+  flex: 1;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 0;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.segmented button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+/* ---------- 提示列 ---------- */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 16px 0;
+  padding: 10px 12px 10px 14px;
+  background: #fff4e0;
+  border: 1px solid #f1dcb5;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.banner span { flex: 1; }
+.banner-btn {
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 14px;
+  background: var(--text);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+main { padding: 12px 16px 0; }
+
+/* ---------- 歡迎／登入 ---------- */
+.welcome { text-align: center; padding: 48px 12px; }
+.welcome img { border-radius: 22px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+.welcome h2 { margin: 20px 0 8px; font-size: 22px; }
+.welcome p { color: var(--muted); margin: 0 auto 24px; max-width: 30em; }
+.primary, .danger {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.primary { background: var(--accent); color: #fff; }
+.danger { background: var(--red-soft); color: var(--red); }
+
+/* ---------- 底部分頁列 ---------- */
+.tabbar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  display: flex;
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(250, 249, 247, 0.94);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+  border-top: 1px solid var(--line);
+}
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: #8e8e93;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab svg { width: 25px; height: 25px; }
+.tab.active { color: var(--accent); }
+
+/* ---------- 搜尋與篩選 ---------- */
+.filters {
+  position: sticky;
+  top: var(--topbar-h, 64px);   /* 標題列的實際高度，app.js 量好填進來 */
+  z-index: 10;
+  margin: -12px -16px 12px;
+  padding: 10px 16px 8px;
+  background: var(--bg);
+}
+.search {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px 10px 36px;
+  font-size: 16px;          /* 16px 以上 iPhone 才不會在點輸入框時自動放大 */
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center / 18px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 0 2px;
+  margin: 0 -16px;
+  padding-left: 16px;
+  padding-right: 16px;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 13px;
+  background: var(--card);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip.active { background: var(--text); border-color: var(--text); color: #fff; }
+
+/* ---------- 清單 ---------- */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.row:last-child { border-bottom: 0; }
+.row:active { filter: brightness(0.96); }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-weight: 600; overflow-wrap: anywhere; }
+.row-sub { font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.row-note { color: var(--red); }
+.row-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; max-width: 45%; }
+.row-qty { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.row-date { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row-check { font-size: 12px; color: var(--muted); }
+.row.done:not([style]) { background: #f1f0ed; }
+.row.done .row-title { color: var(--muted); }
+/* 模具出廠紀錄的更改／維修原因：跟產品名稱一樣大，紅字（已確認的也維持紅字，只是淡一點） */
+.row-reason, .row.done .row-reason { color: var(--red); }
+.row.done .row-reason { opacity: 0.6; }
+
+.group { margin-bottom: 18px; }
+.group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 4px 6px; }
+.group-head h3 { margin: 0; font-size: 15px; }
+.group-sum { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter { height: 5px; background: #e8e6e1; border-radius: 3px; margin: 0 4px 8px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.meter.over span { background: var(--red); }
+
+.empty { text-align: center; color: var(--muted); padding: 32px 0; margin: 0; }
+.empty.small { padding: 12px 0; font-size: 14px; }
+.hint { font-size: 13px; color: var(--muted); margin: 0 4px 8px; }
+.more {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ecebe7;
+  color: #48484a;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge-run { background: var(--accent-soft); color: var(--accent); }
+.badge-stop { background: var(--red-soft); color: var(--red); }
+.badge-pause { background: #e9e8e4; color: #6e6e73; }
+
+/* ---------- 原料計算 ---------- */
+.calc-cell {
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: right;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.calc-cell.predicted { background: #ffeeaa; }
+/* 原料計算的格子是兩行字，放右邊會被擠到折行，改成放在名稱下面 */
+.row-calc { flex-direction: column; gap: 6px; }
+.row-calc .row-side { max-width: 100%; align-items: stretch; }
+.row-calc .calc-cell { text-align: left; background: #f4f3ef; }
+.row-calc .calc-cell.predicted { background: #ffeeaa; }
+.calc-history .calc-cell { text-align: left; }
+
+/* ---------- 生產排程 ---------- */
+/* 固定左右兩列（左 90～150C、右 250A～850），各列由上往下排 */
+/* 第 1 列放廠名（依內容高），之後每一列都等高（取最高的那一格），所有機台格子一樣大 */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: 1fr;
+  gap: 10px;
+}
+.tile-col { display: contents; }
+.plant-head {
+  margin: 0;
+  padding: 2px 4px 6px;
+  border-bottom: 2px solid var(--text);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-height: 116px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--line);
+  text-align: left;
+  cursor: pointer;
+}
+.tile:active { filter: brightness(0.96); }
+.tile:focus-visible { outline: 2px solid var(--brown); outline-offset: 2px; }
+/* 機台名稱靠左、運轉中／暫停靠右，下面一條橫線
+   （暫停的字比較長時狀態換到下一行，一樣靠右） */
+.tile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin: 0 -12px 8px;
+  padding: 0 12px 6px;
+  border-bottom: 1.5px solid var(--line);
+}
+.tile-name { display: inline-flex; align-items: center; gap: 5px; font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
+.tile-icon { flex: none; width: 1.25em; height: 1.25em; }
+.tile-head .badge { max-width: 100%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+.tile-product {
+  color: var(--brown); font-weight: 700; font-size: 14px; overflow-wrap: anywhere;
+  /* 格子一樣高是取最高的那一格，品名最多兩行、原料一行，太長的點進去看完整內容 */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.tile-fields { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--text); }
+/* 原料、數量跟品名一樣大；總時間、完成日灰字；完成日是今天的話綠色粗體 */
+.tile-fields .big { font-size: 14px; }
+.tile-fields.lg .big { font-size: 15px; }
+.tile-fields .muted { color: var(--muted); }
+.tile-fields .today { color: #289602; font-weight: 700; }
+.tile-fields div { display: flex; column-gap: 4px; min-width: 0; }
+.tile-fields .clip dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-fields dt { flex: none; }
+.tile-fields .raw { color: var(--muted); font-weight: 400; }
+/* 機台明細裡的訂單：同首頁的欄位格式，字大一點 */
+/* 機台明細：大小比例跟首頁卡片一樣（首頁 品名/原料/數量 14px、總時間/完成日 12px；
+   明細放大成 15px / 13px），remark 跟總時間同一級 */
+.tile-fields.lg { font-size: 13px; line-height: 1.6; margin-top: 2px; }
+.tile-fields.lg .raw { font-size: 13px; }
+.it-order .it-due, .it-order .it-note { font-size: 13px; }
+.it.it-order { white-space: normal; }   /* 卡片內是一行一個元素，不需要保留換行 */
+.tile-fields.lg div { flex-wrap: wrap; }
+.tile-fields dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
+.tile-note { font-size: 12px; color: var(--red); overflow-wrap: anywhere; }
+.tile-empty { font-size: 13px; color: var(--muted); }
+
+.detail-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.detail-head h2 { margin: 0; font-size: 24px; }
+.back {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 16px;
+  padding: 8px 6px 8px 0;
+  cursor: pointer;
+}
+.machine-note {
+  white-space: pre-line;
+  background: #fff8db;
+  border: 1px solid #f0e2a8;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.it {
+  white-space: pre-line;
+  background: var(--card);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.it-group { color: #289602; font-weight: 700; background: transparent; box-shadow: none; padding: 8px 4px 0; }
+.it-at { color: #308014; font-weight: 700; }
+.it-alert { color: #c8140b; }
+.it-tilde { color: #ff8c00; }
+.it-dash { color: #0000c8; }
+.it-sep { height: 0; border-top: 2px dashed #c9c6bf; margin: 6px 0; }
+.it-name { color: var(--brown); font-weight: 700; }
+/* 品名有產品資料卡的話是連結：顏色不變，加一條淡淡的底線表示可以點 */
+.card-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(139, 69, 19, 0.35);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.it-schedule { color: #289602; font-weight: 600; }
+
+/* 連續、品名相同的訂單摺疊成一組 */
+.it-fold { list-style: none; }
+.it-fold details {
+  background: var(--card);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.it-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.it-fold summary::-webkit-details-marker { display: none; }
+.it-fold.has-mark summary { box-shadow: inset 4px 0 0 #e8b4b0; }
+.fold-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fold-meta {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1efe9;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fold-caret {
+  flex: none;
+  width: 10px; height: 10px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  margin: 0 4px 4px 0;
+  transition: transform 0.15s;
+}
+.it-fold details[open] .fold-caret { transform: rotate(-135deg); margin: 4px 4px 0 0; }
+@media (prefers-reduced-motion: reduce) { .fold-caret { transition: none; } }
+.fold-items { padding: 0 8px 8px; }
+.fold-items .it { box-shadow: 0 0 0 1px var(--line); background: #faf9f6; }
+.it-material { color: var(--text); }
+.it-qty { font-variant-numeric: tabular-nums; }
+.it-due { color: var(--muted); }
+.it-note { color: var(--red); }
+
+/* ---------- 底部彈出的詳細資料 ---------- */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0);
+  transition: background 0.2s;
+}
+.sheet-backdrop.open { background: rgba(0, 0, 0, 0.32); }
+.sheet {
+  width: 100%;
+  max-width: 640px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border-radius: 18px 18px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  transform: translateY(100%);
+  transition: transform 0.25s ease-out;
+}
+.sheet-backdrop.open .sheet { transform: none; }
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-backdrop { transition: none; } }
+.sheet-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 10px 18px; border-bottom: 1px solid var(--line); }
+.sheet-head h2 { flex: 1; margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.sheet-close { border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: 16px; padding: 6px; cursor: pointer; }
+.sheet-body { overflow-y: auto; padding: 12px 18px 20px; -webkit-overflow-scrolling: touch; }
+.sheet-body p { margin: 0 0 12px; }
+.sheet-sub { font-size: 14px; color: var(--muted); margin: 18px 0 6px; }
+.fields { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+.fields dt { color: var(--muted); font-size: 14px; }
+.fields dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.history { list-style: none; margin: 0; padding: 0; }
+.history li { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.history li:last-child { border-bottom: 0; }
+.history-date { flex: none; min-width: 88px; color: var(--muted); }

@@ -358,16 +358,6 @@ function groupHtml(block, machineKey, open, header) {
     </li>`;
 }
 
-/** 機台名稱前面的小圖示：簡化的射出成型機（鎖模、射出單元、料斗、底座一條線），線條風格同底部選單 */
-const MACHINE_ICON = '<svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
-  + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-  + '<rect x="2.5" y="10" width="8" height="8" rx="1"/>'
-  + '<rect x="12.5" y="13" width="9" height="5" rx="1"/>'
-  + '<path d="M10.5 15.5h2"/>'
-  + '<path d="M14.5 6.5h5L17 10.5z"/><path d="M17 10.5V13"/>'
-  + '<path d="M2 18h20"/>'
-  + '</svg>';
-
 export class BoardView {
   constructor() {
     this.title = '生產排程';
@@ -463,7 +453,7 @@ export class BoardView {
         : '<div class="tile-empty">沒有排程</div>';
       return `
         <div class="tile" role="button" tabindex="0" data-machine="${esc(m.key)}" style="${place}">
-          <div class="tile-head"><span class="tile-name">${MACHINE_ICON}${esc(label(m.key))}</span>${status}</div>
+          <div class="tile-head"><span class="tile-name">${esc(label(m.key))}</span>${status}</div>
           ${body}
           ${m.note ? `<div class="tile-note">${esc(m.note)}</div>` : ''}
         </div>`;

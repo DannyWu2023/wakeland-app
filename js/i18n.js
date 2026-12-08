@@ -111,6 +111,26 @@ const EXACT = {
   '未回廠': 'Belum kembali',
   '✓ 已回廠': '✓ Sudah kembali',
   '已回廠': 'Sudah kembali',
+  // 解鎖後修改
+  '儲存': 'Simpan',
+  '儲存中…': 'Menyimpan…',
+  '已儲存': 'Tersimpan',
+  '請輸入內容': 'Isi dulu',
+  '授權編輯': 'Izinkan edit',
+  '✏️ 修改數量': '✏️ Ubah jumlah',
+  '✏️ 修改庫存量': '✏️ Ubah stok',
+  '只打數字會當成「包」；公斤請打 kg，例如 13kg。更新日期會自動改成今天。':
+    'Angka saja = sak; untuk kg ketik kg, misalnya 13kg. Tanggal diperbarui otomatis jadi hari ini.',
+  '更新日期會自動改成今天，改之前的數量會記進庫存紀錄。':
+    'Tanggal diperbarui otomatis jadi hari ini, jumlah lama dicatat di riwayat stok.',
+  '只打數字會當成「包」，也可以打 27包+13.5kg。庫存那一行不會動。明天的預測值等電腦版打開原料計算時會重算。':
+    'Angka saja = sak, bisa juga 27包+13.5kg. Baris stok tidak berubah. Prediksi besok dihitung ulang saat versi komputer membuka perhitungan bahan.',
+  '要改資料，還要讓這支手機取得 Google 試算表的編輯權限（只要授權一次）。':
+    'Untuk mengubah data, ponsel ini perlu izin edit Google Sheets (cukup sekali).',
+  '已經上鎖，請從右上角選單重新解鎖': 'Terkunci, buka lagi dari menu kanan atas',
+  '登入已過期，請重新登入後再存一次': 'Login kedaluwarsa, masuk lagi lalu simpan ulang',
+  '這支手機還沒授權編輯，請按右上角選單裡的「授權編輯」': 'Ponsel ini belum diizinkan edit, tekan "Izinkan edit" di menu kanan atas',
+  '這筆資料剛剛在別的地方被改過，已經重新整理，請再看一次': 'Data ini baru diubah di tempat lain, sudah dimuat ulang, cek lagi',
 };
 
 const LAYERS = { 一: 1, 二: 2, 三: 3, 四: 4 };
@@ -140,6 +160,11 @@ const PATTERNS = [
   [/^顯示最新一天（(.+)），點一下看之前的日子$/, (m) => `Menampilkan hari terbaru (${m[1]}), ketuk untuk hari sebelumnya`],
   [/^(\d{2}\/\d{2})（([日一二三四五六])）$/, (m) => `${m[1]} (${WEEKDAYS[m[2]]})`],
   [/^出廠 (.*?) → 回廠(.*)$/, (m) => `Keluar ${m[1]} → Kembali${m[2]}`],
+  [/^✏️ 修改今天（(\d+\/\d+)）一樓$/, (m) => `✏️ Ubah lantai 1 hari ini (${m[1]})`],
+  [/^試算表上還沒有今天（(\d+\/\d+)）這一欄，要先在電腦版打開一次「原料計算」$/,
+    (m) => `Kolom hari ini (${m[1]}) belum ada, buka dulu perhitungan bahan di versi komputer`],
+  [/^電腦版的「原料計算」正開著（(.+)），請等那邊關掉再改，不然會被蓋掉$/,
+    (m) => `Perhitungan bahan sedang dibuka di komputer (${m[1]}), tunggu ditutup dulu`],
 ];
 
 /** 原料計算的格子（「一樓　27包+13.5KG(預測)」）：格式固定，逐詞替換 */

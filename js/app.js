@@ -253,6 +253,7 @@ document.addEventListener('click', (event) => {
   if (!target) return;
   const action = target.dataset.action;
   if (action === 'login') auth.signIn();
+  else if (action === 'grant-write') auth.signIn({ write: true });
   else if (action === 'retry') refreshView(currentView(), { force: true });
   else if (action === 'logout') {
     auth.signOut();
@@ -260,6 +261,9 @@ document.addEventListener('click', (event) => {
     location.reload();
   }
 });
+
+// 解鎖後改了資料（或核對時發現資料已經變了）：重新抓目前這個畫面
+window.addEventListener('wk:saved', () => refreshView(currentView(), { force: true }));
 
 // 從背景切回來（例如鎖屏後再打開）時，資料太舊就自動更新
 document.addEventListener('visibilitychange', () => {

@@ -8,11 +8,13 @@
   --line: #e6e4df;
   --accent: #2e7d32;          /* 運轉中、主要按鈕：跟電腦版的綠一致 */
   --accent-soft: #e3efe3;
-  --brown: #8b4513;           /* 訂單品名：電腦版主畫面的暖棕色 */
+  --brown: #8b4513;           /* 原料／數量／用量／位置的標籤：電腦版主畫面的暖棕色 */
   --red: #c8140b;
   --red-soft: #f9e4e2;
   --orange: #d9730d;
   --blue: #1f4fd1;
+  --dark-blue: #0000c8;       /* 機台明細「-」項目：電腦版主畫面的深藍 */
+  --name-blue: #1f2d86;       /* 產品名稱：比「-」項目的藍暗一點、不刺眼 */
   --radius: 14px;
   --tabbar-h: 58px;
   --font: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
@@ -236,9 +238,10 @@ main { padding: 12px 16px 0; }
 .row-date { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .row-check { font-size: 12px; color: var(--muted); }
 .row.done:not([style]) { background: #f1f0ed; }
+.row.done.plain { background: none; }   /* 模具紀錄：已確認的也不加灰底 */
 .row.done .row-title { color: var(--muted); }
 /* 模具出廠紀錄的更改／維修原因：跟產品名稱一樣大，紅字（已確認的也維持紅字，只是淡一點） */
-.row-reason, .row.done .row-reason { color: var(--red); }
+.row-reason, .row.done .row-reason { color: var(--red); font-size: 14px; }   /* 修改原因比名稱小兩號 */
 .row.done .row-reason { opacity: 0.6; }
 
 .group { margin-bottom: 18px; }
@@ -332,6 +335,7 @@ main { padding: 12px 16px 0; }
 }
 .tile:active { filter: brightness(0.96); }
 .tile:focus-visible { outline: 2px solid var(--brown); outline-offset: 2px; }
+.tile.paused { opacity: 0.5; }   /* 暫停中的機台：整格淡一點 */
 /* 機台名稱靠左、運轉中／暫停靠右，下面一條橫線
    （暫停的字比較長時狀態換到下一行，一樣靠右） */
 .tile-head {
@@ -347,7 +351,7 @@ main { padding: 12px 16px 0; }
 .tile-name { font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
 .tile-head .badge { max-width: 100%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .tile-product {
-  color: var(--brown); font-weight: 700; font-size: 14px; overflow-wrap: anywhere;
+  color: var(--name-blue); font-weight: 700; font-size: 14px; overflow-wrap: anywhere;
   /* 格子一樣高是取最高的那一格，品名最多兩行、原料一行，太長的點進去看完整內容 */
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
@@ -360,6 +364,7 @@ main { padding: 12px 16px 0; }
 .tile-fields div { display: flex; column-gap: 4px; min-width: 0; }
 .tile-fields .clip dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-fields dt { flex: none; }
+.tile-fields .big dt { color: var(--brown); }   /* 原料:、數量:、用量:、位置: 咖啡色（值維持黑字） */
 .tile-fields .raw { color: var(--muted); font-weight: 400; }
 /* 機台明細裡的訂單：同首頁的欄位格式，字大一點 */
 /* 機台明細：大小比例跟首頁卡片一樣（首頁 品名/原料/數量 14px、總時間/完成日 12px；
@@ -406,14 +411,14 @@ main { padding: 12px 16px 0; }
 .it-at { color: #308014; font-weight: 700; }
 .it-alert { color: #c8140b; }
 .it-tilde { color: #ff8c00; }
-.it-dash { color: #0000c8; }
+.it-dash { color: var(--dark-blue); }
 .it-sep { height: 0; border-top: 2px dashed #c9c6bf; margin: 6px 0; }
-.it-name { color: var(--brown); font-weight: 700; }
+.it-name { color: var(--name-blue); font-weight: 700; }
 /* 品名有產品資料卡的話是連結：顏色不變，加一條淡淡的底線表示可以點 */
 .card-link {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: rgba(139, 69, 19, 0.35);
+  text-decoration-color: rgba(31, 45, 134, 0.35);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }

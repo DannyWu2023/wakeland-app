@@ -130,9 +130,7 @@ function welcomeHtml() {
   }
   return `
     <div class="welcome">
-      <img src="icons/icon-192.png" alt="" width="96" height="96">
-      <h2>Wakeland 生產管理</h2>
-      <p>用有權限開生產管理試算表的 Google 帳號登入。</p>
+      <img class="welcome-logo" src="icons/logo.svg" alt="Wakeland Co. Ltd" width="1000" height="100">
       <button type="button" class="primary" data-action="login">使用 Google 帳號登入</button>
     </div>`;
 }

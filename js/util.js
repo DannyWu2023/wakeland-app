@@ -99,7 +99,7 @@ export function showSheet(title, bodyHtml) {
   wrap.innerHTML = `
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="sheet-head">
-        <h2>${esc(title)}</h2>
+        <h2 data-notr>${esc(title)}</h2>
         <button class="sheet-close" type="button" aria-label="關閉">完成</button>
       </div>
       <div class="sheet-body">${bodyHtml}</div>
@@ -127,10 +127,13 @@ export function historyHtml(text) {
   }).join('')}</ul>`;
 }
 
+/** 這幾欄的內容是原料名稱，印尼文模式不翻 */
+const NAME_LABELS = ['原料', '材質'];
+
 /** 詳細資料面板裡的「欄名：內容」清單 */
 export function fieldsHtml(pairs) {
   const rows = pairs.filter(([, value]) => String(value ?? '').trim() !== '');
   if (!rows.length) return '';
   return `<dl class="fields">${rows.map(([label, value]) =>
-    `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>`;
+    `<dt>${esc(label)}</dt><dd${NAME_LABELS.includes(label) ? ' data-notr' : ''}>${esc(value)}</dd>`).join('')}</dl>`;
 }

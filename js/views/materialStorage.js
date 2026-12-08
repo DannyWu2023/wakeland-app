@@ -94,9 +94,9 @@ export class MaterialStorageView extends ListView {
     return `
       <button type="button" class="row" data-row="${index}"${style}>
         <div class="row-main">
-          <div class="row-title">${esc(row.name)}</div>
+          <div class="row-title" data-notr>${esc(row.name)}</div>
           ${row.note ? `<div class="row-sub">${esc(row.note)}</div>` : ''}
-          ${showArea ? `<div class="row-sub">📍 ${esc(row.area || '未分區')}</div>` : ''}
+          ${showArea ? `<div class="row-title row-place">📍 ${esc(row.area || '未分區')}</div>` : ''}
         </div>
         <div class="row-side">
           <div class="row-qty">${esc(row.qty)}</div>

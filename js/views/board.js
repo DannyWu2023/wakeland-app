@@ -8,6 +8,7 @@
 // 項目的底色是電腦版右鍵「變色」的標記。
 
 import { esc } from '../util.js';
+import { isLargestFont } from '../prefs.js';
 
 // 總覽畫面分左右兩列，各自由上往下排：左邊 B廠、右邊 A廠
 const LEFT_COLUMN = ['90', '120', '128', '150a', '180a', '180b', '150c'];
@@ -182,7 +183,8 @@ function unitWeightOf(product) {
 function productHtml(name, className) {
   const link = moldValue(name, 'link');
   const text = esc(name);
-  return `<div class="${className}">${link
+  // data-notr：印尼文模式也不翻產品名稱
+  return `<div class="${className}" data-notr>${link
     ? `<a class="card-link" href="${esc(link)}" target="_blank" rel="noopener" data-card>${text}</a>`
     : text}</div>`;
 }
@@ -220,7 +222,7 @@ function fieldListHtml(fields, extraClass = '') {
   const rows = fields.filter(([, value]) => value);
   if (!rows.length) return '';
   return `<dl class="tile-fields${extraClass ? ` ${extraClass}` : ''}">${rows.map(([k, v, tone, raw]) =>
-    `<div${tone ? ` class="${tone}"` : ''}><dt>${esc(k)}:</dt><dd>${esc(v)}${raw ? ` <span class="raw">(${esc(raw)})</span>` : ''}</dd></div>`).join('')}</dl>`;
+    `<div${tone ? ` class="${tone}"` : ''}><dt>${esc(k)}:</dt><dd${k === '原料' ? ' data-notr' : ''}>${esc(v)}${raw ? ` <span class="raw">(${esc(raw)})</span>` : ''}</dd></div>`).join('')}</dl>`;
 }
 
 /** 把一則訂單拆開：排產日、品名、原料、數量（原式與加總）、其餘的 remark 行 */
@@ -421,6 +423,37 @@ export class BoardView {
       event.preventDefault();
       event.target.click();
     });
+    // 機台明細：左右滑換到上一台／下一台（順序同總覽：B廠由上往下，再接 A廠）
+    let touch = null;
+    this.el.addEventListener('touchstart', (event) => {
+      if (!this.selected || event.touches.length !== 1) { touch = null; return; }
+      const t = event.touches[0];
+      // 從螢幕最左右邊緣開始的滑動是 Safari 的「上一頁／下一頁」手勢，不要搶
+      if (t.clientX < 24 || t.clientX > window.innerWidth - 24) { touch = null; return; }
+      touch = { x: t.clientX, y: t.clientY, time: Date.now() };
+    }, { passive: true });
+    this.el.addEventListener('touchend', (event) => {
+      if (!touch || !this.selected) return;
+      const t = event.changedTouches[0];
+      const dx = t.clientX - touch.x;
+      const dy = t.clientY - touch.y;
+      const quick = Date.now() - touch.time < 800;
+      touch = null;
+      // 夠長、明顯是橫向（不是上下捲動時手指歪掉）才換機台
+      if (quick && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        this.step(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+    // 電腦上用鍵盤左右鍵也可以換
+    document.addEventListener('keydown', (event) => {
+      // 切到別的分頁時（生產排程藏起來了）不要動
+      if (!this.selected || !this.el.offsetParent) return;
+      if (event.target.closest?.('input, textarea, select')) return;
+      if (event.key === 'ArrowRight') this.step(1);
+      else if (event.key === 'ArrowLeft') this.step(-1);
+    });
+    // 字體大小改了：首頁要換單欄／雙欄
+    window.addEventListener('wk:font', () => this.render());
     // <details> 的 toggle 事件不會往上傳，要用 capture 才收得到
     this.el.addEventListener('toggle', (event) => {
       const fold = event.target.closest?.('[data-fold]');
@@ -434,6 +467,25 @@ export class BoardView {
     moldRows = buildMoldRows(sheets['Mold Info']);
     this.data = parseProduction(sheets.Production);
     this.render();
+  }
+
+  /** 總覽上看得到的機台，依總覽順序（B廠由上往下，再接 A廠） */
+  machineOrder() {
+    return MACHINES.map((key) => this.data.machines.find((m) => m.key === key)).filter(Boolean);
+  }
+
+  /** 機台明細換到下一台（dir = 1）或上一台（dir = -1），到頭就接回另一端 */
+  step(dir) {
+    const order = this.machineOrder();
+    const i = order.findIndex((m) => m.key === this.selected);
+    if (i < 0 || order.length < 2) return;
+    this.selected = order[(i + dir + order.length) % order.length].key;
+    this.render();
+    window.scrollTo(0, 0);
+    // 往哪邊滑，新的那台就從哪邊進來
+    this.el.classList.remove('slide-next', 'slide-prev');
+    void this.el.offsetWidth;
+    this.el.classList.add(dir > 0 ? 'slide-next' : 'slide-prev');
   }
 
   render() {
@@ -484,18 +536,23 @@ export class BoardView {
         </div>`;
     };
     // 兩廠排在同一個格線裡（第 1 列是廠名，第 2 列起一台一格），
-    // 每一列一樣高，所以沒有排程的機台格子也跟旁邊的一樣大
-    const column = (keys, col) => keys
-      .map((key) => this.data.machines.find((m) => m.key === key))
-      .filter(Boolean)
-      .map((m, i) => tile(m, `grid-column:${col};grid-row:${i + 2}`)).join('');
+    // 每一列一樣高，所以沒有排程的機台格子也跟旁邊的一樣大。
+    // 字體選「最大」時改成單欄：B廠整排在上、A廠接在下面
+    // （順序 90、120、128、150A、180A、180B、150C、250A、250B、398、568、850）
+    const single = isLargestFont();
+    const machinesOf = (keys) => keys.map((key) => this.data.machines.find((m) => m.key === key)).filter(Boolean);
+    const left = machinesOf(LEFT_COLUMN);
+    const right = machinesOf(RIGHT_COLUMN);
+    const aHeadRow = single ? left.length + 2 : 1;
+    const column = (list, col, firstRow) => list
+      .map((m, i) => tile(m, `grid-column:${col};grid-row:${firstRow + i}`)).join('');
     return `
-      <div class="tiles">
+      <div class="tiles${single ? ' single' : ''}">
         <section class="tile-col" aria-labelledby="plant-b">
-          <h3 class="plant-head" id="plant-b" style="grid-column:1;grid-row:1">B廠</h3>${column(LEFT_COLUMN, 1)}
+          <h3 class="plant-head" id="plant-b" style="grid-column:1;grid-row:1">B廠</h3>${column(left, 1, 2)}
         </section>
         <section class="tile-col" aria-labelledby="plant-a">
-          <h3 class="plant-head" id="plant-a" style="grid-column:2;grid-row:1">A廠</h3>${column(RIGHT_COLUMN, 2)}
+          <h3 class="plant-head" id="plant-a" style="grid-column:${single ? 1 : 2};grid-row:${aHeadRow}">A廠</h3>${column(right, single ? 1 : 2, aHeadRow + 1)}
         </section>
       </div>`;
   }
@@ -533,10 +590,14 @@ export class BoardView {
     const items = shown.length
       ? `<ul class="items">${blocks}</ul>`
       : '<p class="empty">沒有排程</p>';
+    // 右上角顯示第幾台／共幾台，提示可以左右滑
+    const order = this.machineOrder();
+    const pos = order.findIndex((m) => m.key === machine.key);
+    const counter = pos >= 0 ? `<span class="detail-pos">${pos + 1} / ${order.length}</span>` : '';
     return `
       <div class="detail-head">
         <button class="back" type="button" data-back>‹ 全部機台</button>
-        <h2>${esc(label(machine.key))}</h2>${head}
+        <h2>${esc(label(machine.key))}</h2>${head}${counter}
       </div>
       ${note}${items}`;
   }

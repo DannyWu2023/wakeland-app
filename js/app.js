@@ -2,7 +2,10 @@
 
 import * as auth from './auth.js';
 import { load, cached, AuthError } from './sheets.js';
-import { esc, timeAgo, closeSheet, showSheet } from './util.js';
+import { esc, timeAgo, closeSheet } from './util.js';
+import { getLang, startTranslating, translate } from './i18n.js';
+import { applyFont } from './prefs.js';
+import { initMenu } from './menu.js';
 import { BoardView } from './views/board.js';
 import { MaterialStorageView } from './views/materialStorage.js';
 import { MaterialCalcView } from './views/materialCalc.js';
@@ -22,7 +25,7 @@ const ICONS = {
   mold: svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.8 1.8 0 0 0 2.5 2.5l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.4-.4-2.3 2.9-2.1Z"/>'),
   finish: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9.5"/>'),
   refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
-  account: svg('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
+  menu: svg('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>'),
 };
 
 const TABS = [
@@ -38,7 +41,7 @@ const els = {
   title: document.getElementById('title'),
   stamp: document.getElementById('stamp'),
   refresh: document.getElementById('refresh'),
-  account: document.getElementById('account'),
+  menu: document.getElementById('menu'),
   segment: document.getElementById('segment'),
   banner: document.getElementById('banner'),
   views: document.getElementById('views'),
@@ -210,7 +213,7 @@ function show(tabId, sub) {
 
   const view = currentView();
   els.title.textContent = view.title;
-  document.title = `${view.title}｜Wakeland`;
+  document.title = `${(getLang() === 'id' && translate(view.title)) || view.title}｜Wakeland`;
   renderTabbar();
   renderSegment();
   hideBanner();
@@ -245,16 +248,6 @@ els.segment.addEventListener('click', (event) => {
 
 els.refresh.addEventListener('click', () => refreshView(currentView(), { force: true }));
 
-els.account.addEventListener('click', () => {
-  const signedIn = Boolean(auth.getToken());
-  showSheet('帳號', `
-    <p>${signedIn ? '已用 Google 帳號登入。' : '目前沒有登入。'}</p>
-    <p class="muted">這一版只能查看，不會修改試算表。要修改請用電腦版。</p>
-    ${signedIn || auth.hasSignedInBefore()
-      ? '<button type="button" class="danger" data-action="logout">登出並清除手機上的資料</button>'
-      : '<button type="button" class="primary" data-action="login">登入</button>'}`);
-});
-
 document.addEventListener('click', (event) => {
   const target = event.target.closest('[data-action]');
   if (!target) return;
@@ -287,13 +280,16 @@ new ResizeObserver(() => {
 }).observe(topbar);
 
 els.refresh.innerHTML = ICONS.refresh;
-els.account.innerHTML = ICONS.account;
+els.menu.innerHTML = ICONS.menu;
+applyFont();
+initMenu(els.menu);
 
 const redirect = auth.handleRedirect();
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(TAB_KEY)) || {}; } catch (_) { /* 用預設 */ }
 state.sub = saved.sub || {};
 show(saved.tab || 'board');
+startTranslating();   // 印尼文模式：翻整頁，之後畫面有變動也自動翻
 if (redirect?.error) {
   showBanner(redirect.error === 'access_denied' ? '登入已取消' : '需要重新登入 Google', 'login');
 }

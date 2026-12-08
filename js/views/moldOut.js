@@ -96,7 +96,7 @@ export class MoldOutView extends ListView {
     if (!hits.length) return this.emptyHtml();
     return `
       <div class="card">${hits.slice(0, this.limit).map(({ row, index }) => {
-        const style = row.color ? ` style="background:${esc(row.color)}"` : '';
+        // 不顯示標記底色（標記顏色只用來排序）
         const reason = [row.change, row.repair].filter((v) => v.trim()).join('／');
         let trip = '';
         if (row.out.trim() || row.back.trim()) {
@@ -106,7 +106,7 @@ export class MoldOutView extends ListView {
           trip = `<div class="row-sub">出廠 ${esc(row.out) || '—'} → 回廠 ${back || '—'}</div>`;
         }
         return `
-          <button type="button" class="row${row.checked ? ' done' : ''}" data-row="${index}"${style}>
+          <button type="button" class="row plain${row.checked ? ' done' : ''}" data-row="${index}">
             <div class="row-main">
               <div class="row-title">${esc(row.name)}</div>
               ${reason ? `<div class="row-title row-reason">${esc(reason)}</div>` : ''}

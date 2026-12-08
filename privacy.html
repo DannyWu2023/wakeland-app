@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隱私權政策 Privacy Policy – Wakeland 生產管理</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <style>
+    :root { --bg: #f6f5f2; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --line: #e6e4df; --accent: #2e7d32; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.7;
+      font: 16px/1.7 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    .logo { display: block; width: min(100%, 300px); height: auto; margin: 8px auto 24px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 20px 8px; margin-bottom: 20px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 17px; margin: 22px 0 6px; }
+    p, li { margin: 0 0 10px; }
+    ul { padding-left: 1.3em; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .lang { text-align: center; margin-bottom: 16px; }
+    a { color: var(--accent); }
+    code { font-size: 13px; background: #f0efeb; padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <img class="logo" src="icons/logo.svg" alt="Wakeland Co. Ltd" width="1000" height="100">
+  <p class="lang"><a href="#zh">中文</a> · <a href="#en">English</a> · <a href="about.html">關於 About</a> · <a href="./">開啟 App</a></p>
+
+  <!-- ───────────── 中文 ───────────── -->
+  <section class="card" id="zh" lang="zh-Hant-TW">
+    <h1>隱私權政策</h1>
+    <p class="muted">Wakeland 生產管理（網頁版）｜生效日期：2026 年 12 月 8 日</p>
+
+    <p>「Wakeland 生產管理」是 Wakeland Co. Ltd 給內部員工在手機上查看生產資訊用的網頁 App（以下稱「本 App」）。本政策說明本 App 存取哪些 Google 使用者資料、怎麼使用、存在哪裡，以及您如何取消授權。</p>
+
+    <h2>1. 存取哪些資料</h2>
+    <ul>
+      <li><strong>Google 帳號登入</strong>：您用自己的 Google 帳號登入，本 App 只取得一組暫時的存取權杖（access token），不會取得您的密碼，也不會讀取您的姓名、Email、通訊錄、Gmail 或雲端硬碟裡的其他檔案。</li>
+      <li><strong>Google 試算表（讀取）</strong>：權限 <code>https://www.googleapis.com/auth/spreadsheets.readonly</code>。本 App 只讀取公司的「生產管理」試算表（固定一份，試算表 ID 寫在程式裡），用來顯示生產排程、機台狀態、原料庫存、原料計算、產品庫存、模具紀錄與生產紀錄。您帳號裡的其他試算表不會被開啟。</li>
+      <li><strong>Google 試算表（編輯，選用）</strong>：權限 <code>https://www.googleapis.com/auth/spreadsheets</code>。只有在您於 App 選單解鎖、並自己按下「授權編輯」時才會要求。授權後本 App 只會修改上述公司試算表裡的三個欄位：原料庫存的「數量」、原料計算的「今天一樓數量」、產品庫存的「庫存量」（連同更新日期與修改紀錄）。每次修改前都會先重新讀取該列，確認資料沒被別人改過才寫入。</li>
+    </ul>
+
+    <h2>2. 資料存在哪裡</h2>
+    <ul>
+      <li>本 App 沒有自己的伺服器，也沒有資料庫。網頁檔案放在 GitHub Pages，是單純的靜態網頁。</li>
+      <li>您的手機（瀏覽器）直接連到 Google 的 API 讀寫試算表，資料不會經過我們或任何第三方的伺服器。</li>
+      <li>存取權杖與上一次讀到的試算表內容只存在您這台裝置的瀏覽器本機儲存空間（localStorage），讓 App 沒網路時也能顯示上一份資料。權杖約一小時後自動失效。</li>
+      <li>在 App 選單按「登出」會刪除這台裝置上的權杖與暫存資料，並通知 Google 作廢該權杖。</li>
+    </ul>
+
+    <h2>3. 使用與分享</h2>
+    <ul>
+      <li>資料只用來在 App 裡顯示與修改公司生產資訊，不做其他用途。</li>
+      <li>我們不販售、不出租、不分享 Google 使用者資料給任何第三方；不投放廣告；不用來訓練 AI 或機器學習模型；不追蹤您的使用行為（本 App 沒有任何分析或追蹤程式）。</li>
+      <li>本 App 使用與轉移從 Google API 取得的資訊時，遵守 <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API 服務使用者資料政策</a>，包括其中的「有限使用（Limited Use）」規定。</li>
+    </ul>
+
+    <h2>4. 如何取消授權</h2>
+    <p>您隨時可以到 <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google 帳戶 → 安全性 → 第三方應用程式與服務</a>，找到「Wakeland 生產管理」並移除存取權。移除後本 App 就無法再讀取或修改任何資料。</p>
+
+    <h2>5. 資料保留與刪除</h2>
+    <p>本 App 不在任何伺服器保留您的資料。裝置上的暫存資料在您登出、清除瀏覽器資料或移除 App 時刪除。試算表本身的內容由公司管理，不屬於本政策範圍。</p>
+
+    <h2>6. 政策變更</h2>
+    <p>本政策若有修改，會更新本頁並修改上方的生效日期。</p>
+
+    <h2>7. 聯絡我們</h2>
+    <p>對本政策或您的資料有任何問題，請聯絡：<a href="mailto:zhiyiwu0513@gmail.com">zhiyiwu0513@gmail.com</a></p>
+  </section>
+
+  <!-- ───────────── English ───────────── -->
+  <section class="card" id="en" lang="en">
+    <h1>Privacy Policy</h1>
+    <p class="muted">Wakeland Production (web app) · Effective date: December 8, 2026</p>
+
+    <p>“Wakeland Production” (Wakeland 生產管理) is a web app that lets employees of Wakeland Co. Ltd view production information on their phones (the “App”). This policy explains which Google user data the App accesses, how it is used and stored, and how you can revoke access.</p>
+
+    <h2>1. Data we access</h2>
+    <ul>
+      <li><strong>Google Sign-In</strong>: you sign in with your own Google account. The App only receives a short-lived access token. It never sees your password and does not read your name, email address, contacts, Gmail, or any other Drive files.</li>
+      <li><strong>Google Sheets (read)</strong> — scope <code>https://www.googleapis.com/auth/spreadsheets.readonly</code>. The App reads one specific spreadsheet only: the company’s production spreadsheet, whose ID is fixed in the App’s code. It is used to display the production schedule, machine status, material stock, material planning, product stock, mold records, and production records. No other spreadsheet in your account is opened.</li>
+      <li><strong>Google Sheets (edit, optional)</strong> — scope <code>https://www.googleapis.com/auth/spreadsheets</code>. This is requested only when you unlock editing in the App menu and tap “Grant edit access” yourself. With it, the App changes only three fields in the same company spreadsheet: the quantity in Material Stock, today’s first‑floor quantity in Material Planning, and the stock quantity in Product Stock (plus the date and change history of those rows). Before every change the App re-reads the row and writes only if nobody else has changed it.</li>
+    </ul>
+
+    <h2>2. Where data is stored</h2>
+    <ul>
+      <li>The App has no server and no database of its own. Its files are static web pages hosted on GitHub Pages.</li>
+      <li>Your browser talks to Google APIs directly. Spreadsheet data never passes through our servers or any third party’s.</li>
+      <li>The access token and a copy of the last spreadsheet data read are kept only in your device’s browser storage (localStorage), so the App can show the last data while offline. The token expires automatically after about one hour.</li>
+      <li>Tapping “Sign out” in the App menu deletes the token and cached data from the device and asks Google to revoke the token.</li>
+    </ul>
+
+    <h2>3. How data is used and shared</h2>
+    <ul>
+      <li>Data is used only to display and update the company’s production information inside the App.</li>
+      <li>We do not sell, rent, or share Google user data with any third party. We do not show ads, do not use the data to train AI or machine-learning models, and do not track usage (the App contains no analytics or tracking code).</li>
+      <li>The App’s use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
+    </ul>
+
+    <h2>4. Revoking access</h2>
+    <p>You can remove the App’s access at any time at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account → Security → Third-party apps &amp; services</a>. After that the App can no longer read or change any data.</p>
+
+    <h2>5. Retention and deletion</h2>
+    <p>The App keeps no data on any server. Cached data on your device is deleted when you sign out, clear your browser data, or remove the App. The spreadsheet itself is managed by the company and is outside the scope of this policy.</p>
+
+    <h2>6. Changes to this policy</h2>
+    <p>If this policy changes, this page will be updated together with the effective date above.</p>
+
+    <h2>7. Contact</h2>
+    <p>Questions about this policy or your data: <a href="mailto:zhiyiwu0513@gmail.com">zhiyiwu0513@gmail.com</a></p>
+  </section>
+</main>
+</body>
+</html>

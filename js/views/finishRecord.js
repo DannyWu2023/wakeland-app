@@ -76,12 +76,12 @@ export class FinishRecordView extends ListView {
           <div class="group-head"><h3>${esc(title)}</h3><span class="group-sum">${group.items.length} 筆</span></div>
           <div class="card">${group.items.map(({ row, index }) => {
             const style = row.color ? ` style="background:${esc(row.color)}"` : '';
-            const sub = [row.material, row.order].filter((v) => v.trim()).join('　');
             return `
               <button type="button" class="row${row.checked ? ' done' : ''}" data-row="${index}"${style}>
                 <div class="row-main">
-                  <div class="row-title">${esc(row.name)}</div>
-                  ${sub ? `<div class="row-sub">${esc(sub)}</div>` : ''}
+                  <div class="row-title" data-notr>${esc(row.name)}</div>
+                  ${row.material.trim() ? `<div class="row-sub" data-notr>${esc(row.material)}</div>` : ''}
+                  ${row.order.trim() ? `<div class="row-sub" data-notr>${esc(row.order)}</div>` : ''}
                   ${row.note ? `<div class="row-sub row-note">${esc(row.note)}</div>` : ''}
                 </div>
                 <div class="row-side">

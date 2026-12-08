@@ -60,6 +60,11 @@ function lockHtml(message = '') {
   }
   return `
     <p class="menu-status">🔓 ${esc(L('已解鎖', 'Terbuka'))}</p>
+    <p class="menu-note">${esc(L('可以改：原料庫存的數量、原料計算今天的一樓、產品庫存的庫存量。點一筆資料就會看到修改欄。',
+      'Bisa diubah: jumlah stok bahan, lantai 1 hari ini di perhitungan bahan, stok produk. Ketuk data untuk mengubah.'))}</p>
+    ${auth.canWrite() ? '' : `
+    <p class="menu-note">${esc(L('這支手機還沒授權編輯 Google 試算表。', 'Ponsel ini belum diizinkan mengedit Google Sheets.'))}</p>
+    <button type="button" class="menu-btn" data-action="grant-write">${esc(L('授權編輯', 'Izinkan edit'))}</button>`}
     <form class="menu-form" data-form="pin">
       <input type="password" inputmode="numeric" autocomplete="new-password" name="pin"
              placeholder="${esc(L('新密碼', 'Kata sandi baru'))}" aria-label="${esc(L('新密碼', 'Kata sandi baru'))}">
@@ -144,13 +149,15 @@ export function initMenu(button) {
   });
 
   panel.addEventListener('click', (event) => {
-    const font = event.target.closest('[data-font]');
+    // 只找選單裡的按鈕：<html> 本身也掛著 data-font（字體大小），
+    // 不限定 button 的話點輸入框也會被當成按了字體、整個選單重畫，輸入框就打不了字
+    const font = event.target.closest('button[data-font]');
     if (font) {
       setFontStep(Number(font.dataset.font));
       render();
       return;
     }
-    const lang = event.target.closest('[data-lang]');
+    const lang = event.target.closest('button[data-lang]');
     if (lang) {
       if (lang.dataset.lang !== getLang()) {
         setLang(lang.dataset.lang);
@@ -158,7 +165,7 @@ export function initMenu(button) {
       }
       return;
     }
-    if (event.target.closest('[data-lock]')) {
+    if (event.target.closest('button[data-lock]')) {
       setUnlocked(false);
       render();
     }

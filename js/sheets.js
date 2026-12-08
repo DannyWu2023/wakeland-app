@@ -9,17 +9,25 @@ const CACHE_PREFIX = 'wk:sheet:';
 
 export class AuthError extends Error {}
 
-function quoteSheet(name) {
+export function quoteSheet(name) {
   return `'${String(name).replace(/'/g, "''")}'`;
 }
 
-async function api(path) {
+/** 授權範圍不夠（只有唯讀權限卻要寫入） */
+export class ScopeError extends Error {}
+
+async function api(path, { method = 'GET', body } = {}) {
   const token = getToken();
   if (!token) throw new AuthError('尚未登入');
+  const writing = method !== 'GET';
   let response;
   try {
     response = await fetch(API + CONFIG.SPREADSHEET_ID + path, {
-      headers: { Authorization: `Bearer ${token}` },
+      method,
+      headers: body
+        ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+        : { Authorization: `Bearer ${token}` },
+      body: body ? JSON.stringify(body) : undefined,
     });
   } catch (err) {
     throw new Error('連不上 Google，請確認網路');
@@ -31,10 +39,15 @@ async function api(path) {
   if (!response.ok) {
     let message = response.statusText;
     try { message = (await response.json()).error.message; } catch (_) { /* 用 statusText */ }
-    if (response.status === 403) {
-      throw new Error(`沒有這份試算表的讀取權限（${message}）`);
+    if (response.status === 403 && /scope/i.test(message)) {
+      throw new ScopeError('還沒授權編輯試算表');
     }
-    throw new Error(`讀取失敗：${response.status} ${message}`);
+    if (response.status === 403) {
+      throw new Error(writing
+        ? `這個 Google 帳號沒有試算表的編輯權限（${message}）`
+        : `沒有這份試算表的讀取權限（${message}）`);
+    }
+    throw new Error(`${writing ? '儲存' : '讀取'}失敗：${response.status} ${message}`);
   }
   return response.json();
 }
@@ -122,4 +135,42 @@ export function findColumn(header, ...keywords) {
     if (i >= 0) return i;
   }
   return -1;
+}
+
+// ---------------------------------------------------------------------
+// 寫入（解鎖後才用得到）
+// ---------------------------------------------------------------------
+
+/** 第幾欄（0 起算）→ A、B…Z、AA… */
+export function columnLetter(index) {
+  let n = index + 1;
+  let out = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    out = String.fromCharCode(65 + r) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+/** 一次讀好幾個範圍（存檔前核對用，不進快取）；回傳每個範圍的 values */
+export async function readRanges(ranges) {
+  const query = ranges.map((r) => `ranges=${encodeURIComponent(r)}`).join('&');
+  const data = await api(`/values:batchGet?${query}&majorDimension=ROWS`);
+  return (data.valueRanges || []).map((vr) => vr.values || []);
+}
+
+/**
+ * 寫入幾個儲存格：cells 是 [{ row（1 起算）, col（0 起算）, value }]。
+ * 跟電腦版一樣用 USER_ENTERED（日期、數字會變成試算表的日期、數字）。
+ */
+export async function writeCells(sheetName, cells) {
+  const data = cells.map(({ row, col, value }) => ({
+    range: `${quoteSheet(sheetName)}!${columnLetter(col)}${row}`,
+    values: [[value]],
+  }));
+  await api('/values:batchUpdate', {
+    method: 'POST',
+    body: { valueInputOption: 'USER_ENTERED', data },
+  });
 }

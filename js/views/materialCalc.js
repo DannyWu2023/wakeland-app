@@ -11,7 +11,8 @@ const HISTORY_DAYS = 60;
 
 function cellHtml(text) {
   const predicted = text.includes(PREDICTED_MARK);
-  return `<div class="calc-cell${predicted ? ' predicted' : ''}">${esc(text.trim()) || '<span class="muted">—</span>'}</div>`;
+  // data-tr-tokens：印尼文模式把「一樓／庫存／包／(預測)」逐詞換掉
+  return `<div class="calc-cell${predicted ? ' predicted' : ''}" data-tr-tokens>${esc(text.trim()) || '<span class="muted">—</span>'}</div>`;
 }
 
 export class MaterialCalcView extends ListView {
@@ -46,8 +47,8 @@ export class MaterialCalcView extends ListView {
         return `
           <button type="button" class="row row-calc" data-row="${index}">
             <div class="row-main">
-              ${rest.length ? `<div class="row-sub">${esc(supplier)}</div>` : ''}
-              <div class="row-title">${esc(title)}</div>
+              ${rest.length ? `<div class="row-sub" data-notr>${esc(supplier)}</div>` : ''}
+              <div class="row-title" data-notr>${esc(title)}</div>
             </div>
             <div class="row-side">${cellHtml(row.days[0] || '')}</div>
           </button>`;

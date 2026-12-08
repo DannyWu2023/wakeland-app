@@ -71,7 +71,8 @@ function summarize(machine) {
   let stop = '';
   for (const item of machine.items) {
     const t = item.text.trim();
-    if (isStop(t) && !stop) stop = t.replace(/^@/, '');
+    // 「@暫停,12/14生產」只顯示「12/14生產」（灰色標籤本身就代表暫停）；只寫「@暫停」就照樣顯示「暫停」
+    if (isStop(t) && !stop) stop = t.replace(/^@/, '').replace(/^暫停\s*[,，]\s*(?=\S)/, '');
     if (t.startsWith('#') && !group) group = t.slice(1);
     if (isProduct(t)) {
       const lines = t.split('\n');

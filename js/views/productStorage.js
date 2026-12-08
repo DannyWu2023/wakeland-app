@@ -50,8 +50,8 @@ export class ProductStorageView extends ListView {
         return `
           <button type="button" class="row" data-row="${index}"${style}>
             <div class="row-main">
-              <div class="row-title">${esc(row.name)}</div>
-              ${row.material ? `<div class="row-sub">${esc(row.material)}</div>` : ''}
+              <div class="row-title" data-notr>${esc(row.name)}</div>
+              ${row.material ? `<div class="row-sub" data-notr>${esc(row.material)}</div>` : ''}
               ${row.place.trim() ? `<div class="row-sub">📍 ${esc(row.place)}</div>` : ''}
               ${row.note ? `<div class="row-sub">${esc(row.note)}</div>` : ''}
             </div>

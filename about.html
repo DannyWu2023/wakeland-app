@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wakeland 生產管理 Wakeland Production</title>
+  <meta name="description" content="Wakeland Co. Ltd 內部員工在手機上查看生產排程、庫存與生產紀錄的網頁 App。">
+  <link rel="icon" href="icons/icon-192.png">
+  <style>
+    :root { --bg: #f6f5f2; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --line: #e6e4df; --accent: #2e7d32; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.7 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    .logo { display: block; width: min(100%, 300px); height: auto; margin: 8px auto 24px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 20px 8px; margin-bottom: 20px; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    h2 { font-size: 17px; margin: 20px 0 6px; }
+    p, li { margin: 0 0 10px; }
+    ul { padding-left: 1.3em; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .open { display: block; text-align: center; background: var(--accent); color: #fff; text-decoration: none;
+      font-weight: 600; padding: 12px; border-radius: 12px; margin: 0 0 20px; }
+    footer { text-align: center; font-size: 14px; color: var(--muted); }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+<main>
+  <img class="logo" src="icons/logo.svg" alt="Wakeland Co. Ltd" width="1000" height="100">
+  <a class="open" href="./">開啟 App · Open the App</a>
+
+  <section class="card" lang="zh-Hant-TW">
+    <h1>Wakeland 生產管理</h1>
+    <p>Wakeland Co. Ltd 給內部員工用的手機網頁 App，把電腦版生產管理系統的資料搬到手機上查看，不用回到辦公室開電腦。</p>
+    <h2>功能</h2>
+    <ul>
+      <li>生產排程與各機台目前的運轉狀態</li>
+      <li>原料庫存、原料計算（每日用量與一樓存量）</li>
+      <li>產品庫存</li>
+      <li>模具紀錄、生產紀錄</li>
+      <li>有權限的人解鎖後，可修改原料包數、今天一樓數量與產品庫存量</li>
+    </ul>
+    <h2>登入與資料</h2>
+    <p>員工用自己的 Google 帳號登入，App 透過 Google 試算表 API 讀取公司的生產管理試算表。App 沒有自己的伺服器，資料只在您的手機和 Google 之間傳送。詳細內容請看<a href="privacy.html">隱私權政策</a>。</p>
+  </section>
+
+  <section class="card" lang="en">
+    <h1>Wakeland Production</h1>
+    <p>An internal mobile web app for employees of Wakeland Co. Ltd. It brings the data from the company’s desktop production management system to the phone.</p>
+    <h2>Features</h2>
+    <ul>
+      <li>Production schedule and the current status of each machine</li>
+      <li>Material stock and material planning (daily usage and first‑floor stock)</li>
+      <li>Product stock</li>
+      <li>Mold records and production records</li>
+      <li>After unlocking, authorized staff can update material quantity, today’s first‑floor quantity, and product stock</li>
+    </ul>
+    <h2>Sign-in and data</h2>
+    <p>Employees sign in with their own Google account. The App uses the Google Sheets API to read the company’s production spreadsheet. It has no server of its own; data travels only between your phone and Google. See the <a href="privacy.html">Privacy Policy</a> for details.</p>
+  </section>
+
+  <footer>
+    <a href="privacy.html">隱私權政策 Privacy Policy</a><br>
+    © 2026 Wakeland Co. Ltd
+  </footer>
+</main>
+</body>
+</html>

@@ -2,7 +2,7 @@
 // 一律「先上網抓最新的，抓不到才用存著的」，改版後下次打開就是新版，不會卡在舊版。
 // Google 的 API／登入請求完全不經過這裡。
 
-const CACHE = 'wakeland-shell-v4';
+const CACHE = 'wakeland-shell-v5';
 const SHELL = [
   './',
   'index.html',
@@ -26,6 +26,7 @@ const SHELL = [
   'js/views/finishRecord.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
+  'icons/logo.svg',
 ];
 
 self.addEventListener('install', (event) => {

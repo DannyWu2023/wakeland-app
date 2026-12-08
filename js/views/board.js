@@ -360,7 +360,7 @@ function groupHtml(block, machineKey, open, header) {
               ['總時間', header?.hours, 'muted'],
               ['完成日', header?.date, dueTone(header?.date)],
             ], 'lg')}
-            <div class="fold-meta">${orders.length} 筆</div>
+            <div class="fold-meta">${orders.length} 張訂單</div>
           </div>
           <span class="fold-caret" aria-hidden="true"></span>
         </summary>

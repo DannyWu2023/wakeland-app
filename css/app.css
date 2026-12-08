@@ -566,6 +566,17 @@ html[data-font="1"] .row-calc .row-side, html[data-font="2"] .row-calc .row-side
 .menu-msg { margin: 6px 0 0; font-size: 13px; color: var(--accent); }
 .menu-msg.error { color: var(--red); }
 .menu-note { margin: 0; font-size: 14px; color: var(--muted); }
+.menu-status + .menu-note { margin-bottom: 8px; }
+/* 解鎖後詳細資料面板最上面的修改區 */
+.edit-box {
+  margin: 0 0 14px; padding: 10px 12px 12px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+}
+.edit-box .edit-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--orange); }
+.edit-box .menu-form button:disabled, .edit-box input:disabled { opacity: 0.5; }
+.edit-note { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.edit-msg { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--accent); }
+.edit-msg.error { color: var(--red); }
 /* 解鎖中：☰ 右上角一個橘點提醒 */
 .menu-btn-icon { position: relative; }
 body.unlocked .menu-btn-icon::after {

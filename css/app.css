@@ -133,6 +133,9 @@ main, .segment-bar, .sheet { zoom: var(--ui-zoom); }
   display: block; width: min(100%, 340px); height: auto; margin: 24px auto 40px;
   border-radius: 0; box-shadow: none;
 }
+/* 登入按鈕下面的「關於／隱私權政策」小連結（Google 審核要看得到） */
+.welcome p.welcome-links { margin: 28px auto 0; font-size: 13px; }
+.welcome-links a { color: var(--muted); }
 .primary, .danger {
   display: block;
   width: 100%;

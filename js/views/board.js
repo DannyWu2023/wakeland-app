@@ -477,7 +477,7 @@ export class BoardView {
            ])}`
         : '<div class="tile-empty">沒有排程</div>';
       return `
-        <div class="tile" role="button" tabindex="0" data-machine="${esc(m.key)}" style="${place}">
+        <div class="tile${s.stop ? ' paused' : ''}" role="button" tabindex="0" data-machine="${esc(m.key)}" style="${place}">
           <div class="tile-head"><span class="tile-name">${esc(label(m.key))}</span>${status}</div>
           ${body}
           ${m.note ? `<div class="tile-note">${esc(m.note)}</div>` : ''}

@@ -114,11 +114,11 @@ function quantityOf(text) {
 }
 
 // ---------------------------------------------------------------------
-// Mold Info 查表：單重（算「用量」）跟產品資料卡連結（「mold_info」欄）
+// Mold Info 查表：單重（算「用量」）、模具位置跟產品資料卡連結（「mold_info」欄）
 // 用量：數量 × 單重(g) ÷ 25000（一包 25 公斤）
 // ---------------------------------------------------------------------
 const GRAMS_PER_BAG = 25000;
-let moldRows = [];   // [{ name: 產品名稱(小寫), weight: 單重或 null, link: 資料卡網址或 '' }]，setData 時建好
+let moldRows = [];   // [{ name: 產品名稱(小寫), weight: 單重或 null, place: 模具位置或 '', link: 資料卡網址或 '' }]，setData 時建好
 
 function buildMoldRows(sheet) {
   const values = sheet?.values || [];
@@ -126,6 +126,7 @@ function buildMoldRows(sheet) {
   let nameCol = header.indexOf('產品名稱');
   if (nameCol < 0) nameCol = header.indexOf('mold_name');
   const weightCol = header.indexOf('重量');
+  const placeCol = header.indexOf('模具位置');
   // 欄名用「包含」比對，同電腦版 ProductInfoCardWindow 的 LINK_COLUMN_KEYWORDS
   const linkCol = header.findIndex((h) => h.toLowerCase().includes('mold_info'));
   if (nameCol < 0) return [];
@@ -135,9 +136,12 @@ function buildMoldRows(sheet) {
     if (!name) continue;
     const weight = weightCol < 0 ? NaN : Number(String(row[weightCol] ?? '').replace(/,/g, '').trim());
     const link = linkCol < 0 ? '' : String(row[linkCol] ?? '').trim();
+    const place = placeCol < 0 ? '' : String(row[placeCol] ?? '').trim();
     list.push({
       name: name.toLowerCase(),
       weight: Number.isFinite(weight) && weight > 0 ? weight : null,
+      // 「-」「/////」這種是沒填，當成空的
+      place: /^[-/\s]*$/.test(place) ? '' : place,
       // 只接受 http(s) 網址，儲存格裡寫的其他東西不當成連結
       link: /^https?:\/\//i.test(link) ? link : '',
     });
@@ -177,6 +181,11 @@ function usageField(product, qty) {
   if (weight === null || !String(qty ?? '').trim() || !Number.isFinite(count)) return ['用量', '', ''];
   const bags = Math.ceil((count * weight / GRAMS_PER_BAG) * 10) / 10;
   return ['用量', `${bags}包`, 'big'];
+}
+
+/** 「位置: 北側地板」那一行：Mold Info 的模具位置，查不到就不顯示 */
+function placeField(product) {
+  return ['位置', moldValue(product, 'place') || '', 'big'];
 }
 
 /** 數量後面加單位：「5556」→「5556pcs」；不是純數字（例如寫了文字）就原樣顯示 */
@@ -248,6 +257,7 @@ function orderCardHtml(item, header) {
         ['原料', order.material, 'big'],
         qtyField(order),
         usageField(order.name, order.qty),
+        placeField(order.name),
         ['總時間', header?.hours, 'muted'],
         ['完成日', header?.date, dueTone(header?.date)],
       ], 'lg')}
@@ -346,6 +356,7 @@ function groupHtml(block, machineKey, open, header) {
               ['原料', orders[0].material, 'big'],
               ['數量', pcs(header?.qty || sum), 'big'],
               usageField(block.key, header?.qty || sum),
+              placeField(block.key),
               ['總時間', header?.hours, 'muted'],
               ['完成日', header?.date, dueTone(header?.date)],
             ], 'lg')}
@@ -447,6 +458,7 @@ export class BoardView {
              ['原料', s.material, 'big clip'],
              ['數量', pcs(qty), 'big'],
              usageField(s.product, qty),
+             placeField(s.product),
              ['總時間', header?.hours, 'muted'],
              ['完成日', header?.date, dueTone(header?.date)],
            ])}`

@@ -53,6 +53,11 @@ code { font-size: 0.9em; background: #eceae5; padding: 1px 5px; border-radius: 4
   backdrop-filter: saturate(180%) blur(16px);
   border-bottom: 1px solid var(--line);
 }
+.topbar { flex-wrap: wrap; row-gap: 2px; }
+/* 公司 logo：每一頁標題列最上面一整行 */
+.topbar-logo { flex-basis: 100%; width: auto; max-width: 100%; height: 16px; object-fit: contain; object-position: center; margin: 0 6px 8px 0; }   /* 左右內距不一樣，補 6px 才會剛好在畫面正中間 */
+/* 登入畫面中間已經有大 logo，上面這個就不重複 */
+body:has(#welcome:not([hidden])) .topbar-logo { display: none; }
 .topbar-text { flex: 1; min-width: 0; }
 .topbar h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.01em; }
 .stamp { font-size: 12px; color: var(--muted); min-height: 17px; }
@@ -123,6 +128,11 @@ main, .segment-bar, .sheet { zoom: var(--ui-zoom); }
 .welcome img { border-radius: 22px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
 .welcome h2 { margin: 20px 0 8px; font-size: 22px; }
 .welcome p { color: var(--muted); margin: 0 auto 24px; max-width: 30em; }
+/* 登入畫面的公司 logo（透明底） */
+.welcome img.welcome-logo {
+  display: block; width: min(100%, 340px); height: auto; margin: 24px auto 40px;
+  border-radius: 0; box-shadow: none;
+}
 .primary, .danger {
   display: block;
   width: 100%;

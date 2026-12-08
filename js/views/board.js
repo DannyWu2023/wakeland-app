@@ -143,10 +143,23 @@ function buildMoldRows(sheet) {
       // 「-」「/////」這種是沒填，當成空的
       place: /^[-/\s]*$/.test(place) ? '' : place,
       // 只接受 http(s) 網址，儲存格裡寫的其他東西不當成連結
-      link: /^https?:\/\//i.test(link) ? link : '',
+      link: /^https?:\/\//i.test(link) ? viewerUrl(link) : '',
     });
   }
   return list;
+}
+
+/**
+ * 資料卡（OneDrive 上的 Excel）連結改成網頁版的網址：iPhone 上點「1drv.ms/x/…」
+ * 會被 Excel App 攔下來、要求登入微軟帳號；改成 onedrive.live.com 而且不帶
+ * 「ithint=file,xlsx」的網址，Excel App 不會攔，Safari 直接打開網頁版、不用登入。
+ * redeem 是原本連結的 base64（同 1drv.ms 自己轉址時給的）。舊格式的連結照原樣
+ */
+function viewerUrl(link) {
+  const m = link.match(/^https:\/\/1drv\.ms\/x\/c\/([0-9a-f]+)\/([\w-]+)/i);
+  if (!m || /[^\x21-\x7e]/.test(link)) return link;
+  const redeem = btoa(link).replace(/=+$/, '');
+  return `https://onedrive.live.com/:x:/g/personal/${m[1].toUpperCase()}/${m[2]}?redeem=${encodeURIComponent(redeem)}`;
 }
 
 /**

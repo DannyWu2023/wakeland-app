@@ -16,6 +16,11 @@ function dateKey(text) {
   return date ? [1, -date.getTime()] : [2, 0];
 }
 
+/** 待出廠：還沒打勾、也還沒填出廠日期 */
+function isNotOut(row) {
+  return !row.checked && !row.out.trim();
+}
+
 function compareKeys(a, b) {
   for (let i = 0; i < a.length; i++) {
     if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
@@ -77,11 +82,12 @@ export class MoldOutView extends ListView {
 
   chipsHtml() {
     if (!this.rows) return '';
-    const unchecked = this.rows.filter((r) => !r.checked).length;
+    // 待出廠：還沒打勾、也還沒填出廠日期（已經出廠的算在「未回廠」）
+    const notOut = this.rows.filter(isNotOut).length;
     const out = this.rows.filter((r) => r.out.trim() && !r.back.trim()).length;
     return this.chipsFrom([
       ['all', `全部 ${this.rows.length}`],
-      ['unchecked', `未確認 ${unchecked}`],
+      ['notout', `待出廠 ${notOut}`],
       ['out', `未回廠 ${out}`],
     ]);
   }
@@ -89,7 +95,7 @@ export class MoldOutView extends ListView {
   listHtml() {
     if (!this.rows) return '';
     const hits = this.rows.map((row, index) => ({ row, index })).filter(({ row }) => {
-      if (this.chip === 'unchecked' && row.checked) return false;
+      if (this.chip === 'notout' && !isNotOut(row)) return false;
       if (this.chip === 'out' && !(row.out.trim() && !row.back.trim())) return false;
       return matches(`${row.name} ${row.place} ${row.change} ${row.repair} ${row.signer} ${row.note}`, this.query);
     });
@@ -108,13 +114,13 @@ export class MoldOutView extends ListView {
         return `
           <button type="button" class="row plain${row.checked ? ' done' : ''}" data-row="${index}">
             <div class="row-main">
-              <div class="row-title">${esc(row.name)}</div>
+              <div class="row-title" data-notr>${esc(row.name)}</div>
               ${reason ? `<div class="row-title row-reason">${esc(reason)}</div>` : ''}
               ${trip}
             </div>
             <div class="row-side">
               ${row.place ? `<span class="badge">${esc(row.place)}</span>` : ''}
-              ${row.checked ? '<div class="row-check" aria-label="已確認">✓ 已確認</div>' : ''}
+              ${row.checked ? '<div class="row-check" aria-label="已回廠">✓ 已回廠</div>' : ''}
             </div>
           </button>`;
       }).join('')}</div>

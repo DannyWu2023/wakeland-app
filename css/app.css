@@ -17,6 +17,7 @@
   --name-blue: #1f2d86;       /* 產品名稱：比「-」項目的藍暗一點、不刺眼 */
   --radius: 14px;
   --tabbar-h: 58px;
+  --ui-zoom: 1;               /* 字體大小（選單裡調，prefs.js 設定） */
   --font: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   color-scheme: light;
 }
@@ -114,6 +115,8 @@ code { font-size: 0.9em; background: #eceae5; padding: 1px 5px; border-radius: 4
 }
 
 main { padding: 12px 16px 0; }
+/* 字體大小：內容區整個放大，排版跟著變（標題列、底部分頁列維持原大小） */
+main, .segment-bar, .sheet { zoom: var(--ui-zoom); }
 
 /* ---------- 歡迎／登入 ---------- */
 .welcome { text-align: center; padding: 48px 12px; }
@@ -168,7 +171,8 @@ main { padding: 12px 16px 0; }
 /* ---------- 搜尋與篩選 ---------- */
 .filters {
   position: sticky;
-  top: var(--topbar-h, 64px);   /* 標題列的實際高度，app.js 量好填進來 */
+  /* 標題列的實際高度，app.js 量好填進來；內容區有放大的話位移也會被放大，要除回去 */
+  top: calc(var(--topbar-h, 64px) / var(--ui-zoom));
   z-index: 10;
   margin: -12px -16px 12px;
   padding: 10px 16px 8px;
@@ -231,6 +235,7 @@ main { padding: 12px 16px 0; }
 .row:active { filter: brightness(0.96); }
 .row-main { flex: 1; min-width: 0; }
 .row-title { font-weight: 600; overflow-wrap: anywhere; }
+.row-place { margin-top: 2px; }   /* 原料庫存搜尋結果的位置：跟原料名稱一樣大、黑色粗體 */
 .row-sub { font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 .row-note { color: var(--red); }
 .row-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; max-width: 45%; }
@@ -239,9 +244,9 @@ main { padding: 12px 16px 0; }
 .row-check { font-size: 12px; color: var(--muted); }
 .row.done:not([style]) { background: #f1f0ed; }
 .row.done.plain { background: none; }   /* 模具紀錄：已確認的也不加灰底 */
-.row.done .row-title { color: var(--muted); }
+.row.done .row-title, .row.done .row-qty { color: var(--muted); }
 /* 模具出廠紀錄的更改／維修原因：跟產品名稱一樣大，紅字（已確認的也維持紅字，只是淡一點） */
-.row-reason, .row.done .row-reason { color: var(--red); font-size: 14px; }   /* 修改原因比名稱小兩號 */
+.row-reason, .row.done .row-reason { color: var(--brown); font-size: 14px; }   /* 修改原因比名稱小兩號 */
 .row.done .row-reason { opacity: 0.6; }
 
 .group { margin-bottom: 18px; }
@@ -293,9 +298,12 @@ main { padding: 12px 16px 0; }
   font-variant-numeric: tabular-nums;
 }
 .calc-cell.predicted { background: #ffeeaa; }
-/* 原料計算的格子是兩行字，放右邊會被擠到折行，改成放在名稱下面 */
-.row-calc { flex-direction: column; gap: 6px; }
-.row-calc .row-side { max-width: 100%; align-items: stretch; }
+/* 原料計算：名稱在左、格子在右兩欄並排（格子寬一點，兩行字才不會被擠到折行） */
+.row-calc { align-items: center; gap: 10px; }
+.row-calc .row-side { width: 52%; max-width: 52%; align-items: stretch; }   /* 固定寬度，右欄左側對齊 */
+/* 字體調大（大／更大／最大）時兩欄太擠，格子改回放在名稱下面 */
+html[data-font="1"] .row-calc, html[data-font="2"] .row-calc, html[data-font="3"] .row-calc { flex-direction: column; align-items: stretch; gap: 6px; }
+html[data-font="1"] .row-calc .row-side, html[data-font="2"] .row-calc .row-side, html[data-font="3"] .row-calc .row-side { width: auto; max-width: 100%; }
 .row-calc .calc-cell { text-align: left; background: #f4f3ef; }
 .row-calc .calc-cell.predicted { background: #ffeeaa; }
 .calc-history .calc-cell { text-align: left; }
@@ -311,6 +319,8 @@ main { padding: 12px 16px 0; }
   gap: 10px;
 }
 .tile-col { display: contents; }
+.tiles.single { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }   /* 字體最大：單欄，各格依內容高 */
+.tiles.single #plant-a { margin-top: 10px; }
 .plant-head {
   margin: 0;
   padding: 2px 4px 6px;
@@ -380,6 +390,12 @@ main { padding: 12px 16px 0; }
 
 .detail-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .detail-head h2 { margin: 0; font-size: 24px; }
+.detail-pos { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 機台明細左右滑換台：新的那台從滑動的方向進來 */
+.board.slide-next { animation: slide-next 0.22s ease-out; }
+.board.slide-prev { animation: slide-prev 0.22s ease-out; }
+@keyframes slide-next { from { transform: translateX(40px); opacity: 0.3; } to { transform: none; opacity: 1; } }
+@keyframes slide-prev { from { transform: translateX(-40px); opacity: 0.3; } to { transform: none; opacity: 1; } }
 .back {
   border: 0;
   background: transparent;
@@ -486,7 +502,7 @@ main { padding: 12px 16px 0; }
 .sheet {
   width: 100%;
   max-width: 640px;
-  max-height: 85vh;
+  max-height: calc(85vh / var(--ui-zoom));
   display: flex;
   flex-direction: column;
   background: var(--card);
@@ -510,3 +526,49 @@ main { padding: 12px 16px 0; }
 .history li { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .history li:last-child { border-bottom: 0; }
 .history-date { flex: none; min-width: 88px; color: var(--muted); }
+
+/* ---------- 右上角「☰」選單 ---------- */
+.menu-panel {
+  position: fixed;
+  top: calc(var(--topbar-h, 64px) - 4px);
+  right: 8px;
+  z-index: 40;
+  width: min(330px, calc(100vw - 16px));
+  max-height: calc(100vh - var(--topbar-h, 64px) - var(--tabbar-h) - 24px);
+  overflow-y: auto;
+  padding: 4px 14px 10px;
+  background: var(--card);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--line);
+}
+.menu-sec { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.menu-sec:last-child { border-bottom: 0; }
+.menu-sec h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.menu-seg { display: flex; gap: 2px; padding: 3px; background: #e8e6e1; border-radius: 10px; }
+.menu-seg button {
+  flex: 1; border: 0; border-radius: 8px; padding: 7px 4px;
+  background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.menu-seg button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.menu-form { display: flex; gap: 8px; }
+.menu-form input {
+  flex: 1; min-width: 0; padding: 9px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+  font-size: 16px;   /* 16px 以上 iPhone 點輸入框才不會自動放大 */
+}
+.menu-form button, .menu-btn {
+  border: 0; border-radius: 10px; padding: 9px 14px;
+  background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.menu-btn { display: block; width: 100%; margin-top: 8px; background: #eceae5; color: var(--text); }
+.menu-btn.danger-text { background: var(--red-soft); color: var(--red); }
+.menu-status { margin: 0 0 8px; font-weight: 600; color: var(--accent); }
+.menu-msg { margin: 6px 0 0; font-size: 13px; color: var(--accent); }
+.menu-msg.error { color: var(--red); }
+.menu-note { margin: 0; font-size: 14px; color: var(--muted); }
+/* 解鎖中：☰ 右上角一個橘點提醒 */
+.menu-btn-icon { position: relative; }
+body.unlocked .menu-btn-icon::after {
+  content: ''; position: absolute; top: 9px; right: 9px;
+  width: 8px; height: 8px; border-radius: 50%; background: var(--orange);
+}

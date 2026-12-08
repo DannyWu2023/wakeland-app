@@ -132,6 +132,7 @@ function welcomeHtml() {
     <div class="welcome">
       <img class="welcome-logo" src="icons/logo.svg" alt="Wakeland Co. Ltd" width="1000" height="100">
       <button type="button" class="primary" data-action="login">使用 Google 帳號登入</button>
+      <p class="welcome-links"><a href="about.html">關於</a> · <a href="privacy.html">隱私權政策</a></p>
     </div>`;
 }
 

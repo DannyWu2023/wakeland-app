@@ -109,6 +109,7 @@ export function showSheet(title, bodyHtml) {
   });
   document.body.appendChild(wrap);
   requestAnimationFrame(() => wrap.classList.add('open'));
+  return wrap.querySelector('.sheet');
 }
 
 export function closeSheet() {

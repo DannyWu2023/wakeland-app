@@ -3,7 +3,8 @@
 // 每一層顯示總包數跟可容納包數。
 
 import { esc, matches, showSheet, historyHtml, fieldsHtml } from '../util.js';
-import { toTable, findColumn } from '../sheets.js';
+import { toTable, findColumn, readRanges, writeCells, quoteSheet, columnLetter } from '../sheets.js';
+import { editorHtml, bindEditor, todayStamp, pushHistory, cleanAmount, expectSame } from '../edit.js';
 import { ListView } from './list.js';
 
 const TAB_LAYOUT = [
@@ -67,8 +68,11 @@ export class MaterialStorageView extends ListView {
       date: findColumn(header, '更新日期', '更新'),
       history: findColumn(header, '紀錄'),
     };
+    this.col = col;
+    this.width = header.length;
     const get = (row, c) => (c >= 0 ? row.cells[c] : '');
     this.rows = rows.map((row) => ({
+      rowNumber: row.rowNumber,
       area: get(row, col.area).trim(),
       name: get(row, col.name),
       note: get(row, col.note),
@@ -140,8 +144,36 @@ export class MaterialStorageView extends ListView {
   openRow(index) {
     const row = this.rows[index];
     if (!row) return;
-    showSheet(row.name, fieldsHtml([
+    const editable = this.col.qty >= 0 && this.col.name >= 0 && this.col.date >= 0;
+    const sheet = showSheet(row.name, editorHtml({
+      label: '數量',
+      value: row.qty,
+      hint: '只打數字會當成「包」；公斤請打 kg，例如 13kg。更新日期會自動改成今天。',
+      blocked: editable ? '' : '找不到「數量」或「更新日期」欄，不能修改',
+    }) + fieldsHtml([
       ['位置', row.area], ['數量', row.qty], ['備註', row.note], ['更新日期', row.date],
     ]) + '<h3 class="sheet-sub">數量紀錄</h3>' + historyHtml(row.history));
+    bindEditor(sheet, (value) => this.save(row, cleanAmount(value, '包')));
+  }
+
+  /** 改數量：先重讀那一列核對，再寫數量、更新日期（今天）、紀錄 */
+  async save(row, qty) {
+    const { col } = this;
+    const last = columnLetter(Math.max(this.width, col.history + 1) - 1);
+    const [[fresh = []]] = await readRanges([
+      `${quoteSheet('原料庫存')}!A${row.rowNumber}:${last}${row.rowNumber}`]);
+    expectSame(fresh[col.name], row.name);
+    expectSame(fresh[col.qty], row.qty);
+    const today = todayStamp();
+    const prevDate = String(fresh[col.date] ?? '').trim();
+    const cells = [
+      { row: row.rowNumber, col: col.qty, value: qty },
+      { row: row.rowNumber, col: col.date, value: today },
+    ];
+    if (col.history >= 0 && prevDate !== today) {
+      cells.push({ row: row.rowNumber, col: col.history,
+        value: pushHistory(fresh[col.history], prevDate, fresh[col.qty]) });
+    }
+    await writeCells('原料庫存', cells);
   }
 }

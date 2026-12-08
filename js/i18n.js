@@ -41,6 +41,8 @@ const EXACT = {
   'Wakeland 生產管理': 'Wakeland Manajemen Produksi',
   '用有權限開生產管理試算表的 Google 帳號登入。': 'Masuk dengan akun Google yang punya akses ke spreadsheet produksi.',
   '使用 Google 帳號登入': 'Masuk dengan akun Google',
+  '關於': 'Tentang',
+  '隱私權政策': 'Kebijakan Privasi',
   // 底部面板
   '完成': 'Selesai',
   '關閉': 'Tutup',

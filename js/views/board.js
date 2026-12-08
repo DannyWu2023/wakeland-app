@@ -442,7 +442,7 @@ export class BoardView {
       let status = '';
       // 暫停／停機用灰色（模具「未回廠」的紅色標籤不受影響）
       if (s.stop) status = `<span class="badge badge-pause">${esc(s.stop)}</span>`;
-      else if (m.running) status = '<span class="badge badge-run">運轉中</span>';
+      else if (m.running) status = '<span class="badge badge-run">生產中</span>';
       // 數量／總時間／完成日取自這一組上方的「#數量@時數hr,日期」彙總；
       // 沒有彙總的話，數量改用第一筆訂單的 q（加減算出來）
       const header = parseGroupHeader(s.group ? `#${s.group}` : '');
@@ -492,7 +492,7 @@ export class BoardView {
     const stop = summarize(machine).stop;
     let head = '<span class="badge">未運轉</span>';
     if (stop) head = `<span class="badge badge-pause">${esc(stop)}</span>`;
-    else if (machine.running) head = '<span class="badge badge-run">運轉中</span>';
+    else if (machine.running) head = '<span class="badge badge-run">生產中</span>';
     const shown = machine.items.filter((item) => !item.text.trim().startsWith('@'));
     const note = machine.note ? `<div class="machine-note">${esc(machine.note)}</div>` : '';
     // 「#數量@時數hr,日期」那一行不單獨顯示，拆成數量／總時間／完成日放進它下面那一筆訂單；

@@ -2,7 +2,7 @@
 // 一律「先上網抓最新的，抓不到才用存著的」，改版後下次打開就是新版，不會卡在舊版。
 // Google 的 API／登入請求完全不經過這裡。
 
-const CACHE = 'wakeland-shell-v2';
+const CACHE = 'wakeland-shell-v3';
 const SHELL = [
   './',
   'index.html',
@@ -13,6 +13,9 @@ const SHELL = [
   'js/config.js',
   'js/sheets.js',
   'js/util.js',
+  'js/i18n.js',
+  'js/prefs.js',
+  'js/menu.js',
   'js/views/board.js',
   'js/views/list.js',
   'js/views/materialStorage.js',

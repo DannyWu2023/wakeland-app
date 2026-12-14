@@ -60,8 +60,8 @@ function lockHtml(message = '') {
   }
   return `
     <p class="menu-status">🔓 ${esc(L('已解鎖', 'Terbuka'))}</p>
-    <p class="menu-note">${esc(L('可以改：原料庫存的數量、原料計算今天的一樓、產品庫存的庫存量。點一筆資料就會看到修改欄。',
-      'Bisa diubah: jumlah stok bahan, lantai 1 hari ini di perhitungan bahan, stok produk. Ketuk data untuk mengubah.'))}</p>
+    <p class="menu-note">${esc(L('可以改：原料庫存的數量、原料計算今天的一樓、產品庫存的庫存量（點一筆資料就會看到修改欄），還有生產排程機台明細裡分隔線的位置（按住拖動）。',
+      'Bisa diubah: jumlah stok bahan, lantai 1 hari ini di perhitungan bahan, stok produk (ketuk data untuk mengubah), dan posisi garis pemisah di detail mesin jadwal produksi (tahan & geser).'))}</p>
     ${auth.canWrite() ? '' : `
     <p class="menu-note">${esc(L('這支手機還沒授權編輯 Google 試算表。', 'Ponsel ini belum diizinkan mengedit Google Sheets.'))}</p>
     <button type="button" class="menu-btn" data-action="grant-write">${esc(L('授權編輯', 'Izinkan edit'))}</button>`}

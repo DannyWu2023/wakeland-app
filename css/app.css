@@ -442,6 +442,8 @@ html[data-font="1"] .row-calc .row-side, html[data-font="2"] .row-calc .row-side
 .it-tilde { color: #ff8c00; }
 .it-dash { color: var(--dark-blue); }
 .it-sep { height: 0; border-top: 2px dashed #c9c6bf; margin: 6px 0; }
+/* 解鎖後才出現：分隔線以下的訂單（標題跟上面的清單用虛線隔開，橘字同其他「解鎖才有」的東西） */
+.below-head { margin: 20px 0 10px; padding-top: 12px; border-top: 2px dashed #c9c6bf; color: var(--orange); font-weight: 600; font-size: 15px; }
 .it-name { color: var(--name-blue); font-weight: 700; }
 /* 品名有產品資料卡的話是連結：顏色不變，加一條淡淡的底線表示可以點 */
 .card-link {

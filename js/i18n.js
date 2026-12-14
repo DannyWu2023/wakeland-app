@@ -43,6 +43,7 @@ const EXACT = {
   '使用 Google 帳號登入': 'Masuk dengan akun Google',
   '關於': 'Tentang',
   '隱私權政策': 'Kebijakan Privasi',
+  '分隔線以下的訂單': 'Pesanan di bawah garis pemisah',
   // 底部面板
   '完成': 'Selesai',
   '關閉': 'Tutup',

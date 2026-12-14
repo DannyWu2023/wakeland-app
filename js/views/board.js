@@ -10,6 +10,10 @@
 import { esc } from '../util.js';
 import { isLargestFont } from '../prefs.js';
 import { isUnlocked } from '../menu.js';
+import * as auth from '../auth.js';
+import { AuthError, ScopeError } from '../sheets.js';
+import { StaleError } from '../edit.js';
+import { moveCutLine } from '../production.js';
 
 // 總覽畫面分左右兩列，各自由上往下排：左邊 B廠、右邊 A廠
 const LEFT_COLUMN = ['90', '120', '128', '150a', '180a', '180b', '150c'];
@@ -48,19 +52,25 @@ export function parseProduction(sheet) {
     const items = [];
     // 「----------------------------」分隔線以下的訂單：平常不顯示，解鎖後才列在機台明細最下面
     const below = [];
+    // 這一欄有內容的格子依序（含分隔線），移動分隔線存檔前拿來跟雲端核對
+    const cells = [];
     let cut = false;
     for (let r = 3; r < values.length; r++) {
       const text = cell(r);
       if (!text.trim()) continue;
+      cells.push(text);
       if (!cut && CUT_LINE.test(text.trim())) {
         cut = true;
         continue;
       }
-      (cut ? below : items).push({ text, color: colors[r]?.[c] || null });
+      // i：不算分隔線的第幾筆，分隔線的位置用「在第幾筆前面」表示
+      (cut ? below : items).push({ text, color: colors[r]?.[c] || null, i: items.length + below.length });
     }
-    return { key, running: cell(1).trim().toUpperCase() === 'TRUE', note: cell(2).trim(), items, below };
+    return {
+      key, running: cell(1).trim().toUpperCase() === 'TRUE', note: cell(2).trim(), items, below, cells, hasCut: cut,
+    };
   };
-  const empty = (key) => ({ key, running: false, note: '', items: [], below: [] });
+  const empty = (key) => ({ key, running: false, note: '', items: [], below: [], cells: [], hasCut: false });
   return { machines: MACHINES.map((key) => column(key) || empty(key)) };
 }
 
@@ -404,6 +414,21 @@ export class BoardView {
     root.innerHTML = '<div class="board"></div>';
     this.el = root.querySelector('.board');
     this.el.addEventListener('click', (event) => {
+      // 解鎖後移動分隔線：▲▼、儲存、取消
+      const step = event.target.closest('[data-cut-step]');
+      if (step) {
+        this.stepCut(Number(step.dataset.cutStep));
+        return;
+      }
+      if (event.target.closest('[data-cut-save]')) {
+        this.saveCut();
+        return;
+      }
+      if (event.target.closest('[data-cut-cancel]')) {
+        this.cutDraft = null;
+        this.render();
+        return;
+      }
       // 品名 → 開產品資料卡（新分頁），不要同時開機台明細或展開／收合那一組
       const card = event.target.closest('[data-card]');
       if (card) {
@@ -423,6 +448,14 @@ export class BoardView {
         this.render();
       }
     });
+    // 按住分隔線（▲▼ 以外的地方）拖動
+    this.el.addEventListener('pointerdown', (event) => {
+      const bar = event.target.closest('[data-cut]');
+      if (!bar || event.target.closest('button')) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      this.dragCut(bar, event);
+    });
     // 格子是 role="button" 的 div，鍵盤 Enter／空白鍵也要能點
     this.el.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -434,6 +467,8 @@ export class BoardView {
     let touch = null;
     this.el.addEventListener('touchstart', (event) => {
       if (!this.selected || event.touches.length !== 1) { touch = null; return; }
+      // 拖分隔線的時候不要當成左右滑換機台
+      if (event.target.closest?.('[data-cut]')) { touch = null; return; }
       const t = event.touches[0];
       // 從螢幕最左右邊緣開始的滑動是 Safari 的「上一頁／下一頁」手勢，不要搶
       if (t.clientX < 24 || t.clientX > window.innerWidth - 24) { touch = null; return; }
@@ -475,6 +510,12 @@ export class BoardView {
   setData(sheets) {
     moldRows = buildMoldRows(sheets['Mold Info']);
     this.data = parseProduction(sheets.Production);
+    // 還沒存的分隔線移動：這台機台的內容沒變才留著；剛存好的那一次，新資料到了就換成雲端的
+    const draft = this.cutDraft;
+    if (draft) {
+      const machine = this.data.machines.find((m) => m.key === draft.key);
+      if (draft.saved || !machine || machine.cells.join('\u0001') !== draft.sig) this.cutDraft = null;
+    }
     this.render();
   }
 
@@ -499,6 +540,9 @@ export class BoardView {
 
   render() {
     if (!this.data) return;
+    // 換到別台機台（或回總覽）、上鎖了：還沒存的分隔線移動就不要了
+    if (this.cutDraft && (this.cutDraft.key !== this.selected || !isUnlocked())) this.cutDraft = null;
+    if (this.cutNotice && this.cutNotice.key !== this.selected) this.cutNotice = null;
     if (this.selected) {
       const machine = this.data.machines.find((m) => m.key === this.selected);
       if (machine) {
@@ -572,16 +616,16 @@ export class BoardView {
     let head = '<span class="badge">未運轉</span>';
     if (stop) head = `<span class="badge badge-pause">${esc(stop)}</span>`;
     else if (machine.running) head = '<span class="badge badge-run">生產中</span>';
-    const shown = machine.items.filter((item) => !item.text.trim().startsWith('@'));
     const note = machine.note ? `<div class="machine-note">${esc(machine.note)}</div>` : '';
-    const items = shown.length
-      ? `<ul class="items">${this.blocksHtml(shown, machine.key)}</ul>`
-      : '<p class="empty">沒有排程</p>';
-    // 解鎖後：分隔線以下的訂單接在最下面（摺疊的 id 加「~below」，跟上面的分開記）
-    const below = isUnlocked() && machine.below?.length
-      ? `<div class="below-head">分隔線以下的訂單</div>
-         <ul class="items items-below">${this.blocksHtml(machine.below, `${machine.key}~below`)}</ul>`
-      : '';
+    let items;
+    if (isUnlocked()) {
+      items = this.cutEditHtml(machine);
+    } else {
+      const shown = machine.items.filter((item) => !item.text.trim().startsWith('@'));
+      items = shown.length
+        ? `<ul class="items">${this.blocksHtml(shown, machine.key)}</ul>`
+        : '<p class="empty">沒有排程</p>';
+    }
     // 右上角顯示第幾台／共幾台，提示可以左右滑
     const order = this.machineOrder();
     const pos = order.findIndex((m) => m.key === machine.key);
@@ -591,7 +635,202 @@ export class BoardView {
         <button class="back" type="button" data-back>‹ 全部機台</button>
         <h2>${esc(label(machine.key))}</h2>${head}${counter}
       </div>
-      ${note}${items}${below}`;
+      ${note}${items}`;
+  }
+
+  /** 這台機台現在的分隔線位置（在第幾筆前面）；有還沒存（或剛存好）的移動就用那個 */
+  cutPosition(machine) {
+    if (this.cutDraft?.key === machine.key) return this.cutDraft.position;
+    return machine.hasCut ? machine.items.length : machine.items.length + machine.below.length;
+  }
+
+  /**
+   * 解鎖後的機台明細：全部訂單列在一起，中間一條可以拖動的分隔線（線以下的訂單變淡）。
+   * 移動之後下面出現「儲存／取消」，存檔見 production.js
+   */
+  cutEditHtml(machine) {
+    const all = [...machine.items, ...machine.below];
+    const original = machine.hasCut ? machine.items.length : all.length;
+    const position = this.cutPosition(machine);
+    const above = all.slice(0, position).filter((item) => !item.text.trim().startsWith('@'));
+    const under = all.slice(position);
+    const bar = `
+      <li class="cut-bar" data-cut>
+        <button type="button" class="cut-step" data-cut-step="-1" aria-label="分隔線往上移">▲</button>
+        <span class="cut-label"><span class="cut-grip" aria-hidden="true">⠿</span><span>分隔線</span></span>
+        <span class="cut-hint">按住上下拖動</span>
+        <button type="button" class="cut-step" data-cut-step="1" aria-label="分隔線往下移">▼</button>
+      </li>`;
+    const list = `
+      <ul class="items cut-edit" data-cut-list data-count="${all.length}">
+        ${this.blocksHtml(above, machine.key, true)}${bar}${this.blocksHtml(under, `${machine.key}~below`, true)}
+      </ul>`;
+    let actions = '';
+    const notice = this.cutNotice?.key === machine.key ? this.cutNotice : null;
+    if (position === original && notice) {
+      actions = `<div class="cut-actions done"><p class="edit-msg${notice.error ? ' error' : ''}">${esc(notice.text)}</p></div>`;
+    } else if (position !== original) {
+      actions = auth.canWrite()
+        ? `<div class="cut-actions" data-cut-actions>
+             <p class="cut-title">分隔線移動了，還沒儲存</p>
+             <div class="cut-buttons">
+               <button type="button" class="menu-btn" data-cut-cancel>取消</button>
+               <button type="button" class="cut-save" data-cut-save>儲存</button>
+             </div>
+             <p class="edit-msg" hidden></p>
+           </div>`
+        : `<div class="cut-actions" data-cut-actions>
+             <p class="edit-note">要儲存，還要讓這支手機取得 Google 試算表的編輯權限（只要授權一次）。</p>
+             <div class="cut-buttons">
+               <button type="button" class="menu-btn" data-cut-cancel>取消</button>
+               <button type="button" class="cut-save" data-action="grant-write">授權編輯</button>
+             </div>
+           </div>`;
+    }
+    return `${list}${actions}`;
+  }
+
+  /** 分隔線在畫面上停在哪一格 → 「在第幾筆前面」 */
+  static positionAt(list, bar, next = bar.nextElementSibling) {
+    return next ? Number(next.dataset.at) : Number(list.dataset.count);
+  }
+
+  setCutDraft(position) {
+    const machine = this.data.machines.find((m) => m.key === this.selected);
+    if (!machine || !Number.isFinite(position)) return;
+    this.cutDraft = { key: machine.key, position, sig: machine.cells.join('\u0001') };
+    this.cutNotice = null;
+    this.render();
+  }
+
+  /** ▲▼：分隔線往上／往下移一格 */
+  stepCut(dir) {
+    const bar = this.el.querySelector('[data-cut]');
+    const list = bar?.parentElement;
+    if (!list) return;
+    if (dir < 0) {
+      const prev = bar.previousElementSibling;
+      if (prev) this.setCutDraft(BoardView.positionAt(list, bar, prev));
+    } else {
+      const next = bar.nextElementSibling;
+      if (next) this.setCutDraft(BoardView.positionAt(list, bar, next.nextElementSibling));
+    }
+  }
+
+  /** 按住分隔線拖動：線跟著手指走，放開的地方用橘線標出來；放開才真的移過去 */
+  dragCut(bar, event) {
+    const list = bar.parentElement;
+    const others = [...list.children].filter((li) => li !== bar);
+    const startY = event.clientY + window.scrollY;
+    let y = event.clientY;
+    let target;   // 放開的話會插在哪一格前面（undefined = 最後面）
+    let frame = 0;
+    try { bar.setPointerCapture(event.pointerId); } catch (_) { /* 舊瀏覽器沒有也沒關係 */ }
+    bar.classList.add('dragging');
+    document.body.classList.add('cut-dragging');
+
+    const mark = () => {
+      bar.style.transform = `translateY(${y + window.scrollY - startY}px)`;
+      const hit = others.find((li) => {
+        const r = li.getBoundingClientRect();
+        return y < r.top + r.height / 2;
+      });
+      if (hit === target) return;
+      list.querySelector('.cut-drop')?.classList.remove('cut-drop');
+      list.classList.toggle('cut-drop-end', !hit);
+      hit?.classList.add('cut-drop');
+      target = hit;
+    };
+    // 拖到畫面上下緣就自動捲動（底下有分頁列跟儲存列，留多一點）
+    const tick = () => {
+      const top = 90;
+      const bottom = window.innerHeight - 170;
+      let dy = 0;
+      if (y < top) dy = -Math.ceil((top - y) / 5);
+      else if (y > bottom) dy = Math.ceil((y - bottom) / 5);
+      if (dy) {
+        window.scrollBy(0, dy);
+        mark();
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    const move = (e) => {
+      y = e.clientY;
+      mark();
+    };
+    const end = () => {
+      cancelAnimationFrame(frame);
+      bar.removeEventListener('pointermove', move);
+      bar.removeEventListener('pointerup', end);
+      bar.removeEventListener('pointercancel', end);
+      document.body.classList.remove('cut-dragging');
+      list.classList.remove('cut-drop-end');
+      list.querySelector('.cut-drop')?.classList.remove('cut-drop');
+      bar.classList.remove('dragging');
+      bar.style.transform = '';
+      this.setCutDraft(BoardView.positionAt(list, bar, target || null));
+    };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+    mark();
+    frame = requestAnimationFrame(tick);
+  }
+
+  /** 分隔線底下的提示（已儲存／被別人改過），幾秒後自己消失 */
+  showCutNotice(key, text, error = false, ms = 3000) {
+    const notice = { key, text, error };
+    this.cutNotice = notice;
+    this.render();
+    setTimeout(() => {
+      if (this.cutNotice !== notice) return;
+      this.cutNotice = null;
+      this.render();
+    }, ms);
+  }
+
+  async saveCut() {
+    const draft = this.cutDraft;
+    const machine = this.data.machines.find((m) => m.key === draft?.key);
+    const box = this.el.querySelector('[data-cut-actions]');
+    if (!machine || !box) return;
+    const msg = box.querySelector('.edit-msg');
+    const say = (text, error = true) => {
+      msg.textContent = text;
+      msg.classList.toggle('error', error);
+      msg.hidden = !text;
+    };
+    if (!isUnlocked()) {
+      say('已經上鎖，請從右上角選單重新解鎖');
+      return;
+    }
+    box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    say('儲存中…', false);
+    try {
+      await moveCutLine({
+        key: machine.key,
+        expected: machine.cells,
+        position: draft.position,
+        isCut: (text) => CUT_LINE.test(text),
+      });
+      // 先停在新位置，重新抓回來的資料到了再換成雲端的內容；「已儲存」顯示幾秒
+      this.cutDraft = { ...draft, saved: true };
+      this.showCutNotice(machine.key, '分隔線位置已儲存');
+      window.dispatchEvent(new CustomEvent('wk:saved'));
+    } catch (err) {
+      box.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      if (err instanceof ScopeError) say('這支手機還沒授權編輯，請按右上角選單裡的「授權編輯」');
+      else if (err instanceof AuthError) say('登入已過期，請重新登入後再存一次');
+      else {
+        say(err.message || String(err));
+        if (err instanceof StaleError) {
+          // 重新抓資料會重畫畫面，訊息改放在固定的提示框裡，才不會一閃就不見
+          this.cutDraft = null;
+          this.showCutNotice(machine.key, err.message, true, 8000);
+          window.dispatchEvent(new CustomEvent('wk:saved'));
+        }
+      }
+    }
   }
 
   /**
@@ -599,26 +838,34 @@ export class BoardView {
    * 「#數量@時數hr,日期」那一行不單獨顯示，拆成數量／總時間／完成日放進它下面那一筆訂單；
    * 連續、品名相同的訂單預設摺疊成一組（同電腦版），點一下展開
    */
-  blocksHtml(list, foldKey) {
+  blocksHtml(list, foldKey, withPos = false) {
     let header = null;
+    let headerAt = null;   // 「#」那一行自己的位置：分隔線放在這張卡片前面時，要放在「#」前面
+    // 移動分隔線用：每一格標上「這一格從第幾筆開始」
+    const at = (html, first) => {
+      const start = headerAt ?? first.i;
+      headerAt = null;
+      return withPos ? html.replace(/^\s*<li/, `<li data-at="${start}"`) : html;
+    };
+    // 訂單卡片用掉「#」的數量／時數之後才清掉（中間夾的標註不會清，同原本）
+    const used = (html) => {
+      header = null;
+      return html;
+    };
     return groupItems(list).map((block) => {
       if (block.group) {
-        const html = groupHtml(block, foldKey,
-          this.openFolds.has(`${foldKey}|${block.index}|${block.key}`), header);
-        header = null;
-        return html;
+        return used(at(groupHtml(block, foldKey,
+          this.openFolds.has(`${foldKey}|${block.index}|${block.key}`), header), block.members[0]));
       }
       const text = block.item.text.trim();
       if (text.startsWith('#')) {
+        // 連續兩行「#」的話，前一行照樣不顯示（同原本）
         header = parseGroupHeader(text);
+        headerAt ??= block.item.i;
         return '';
       }
-      if (isProduct(text)) {
-        const html = orderCardHtml(block.item, header);
-        header = null;
-        return html;
-      }
-      return itemHtml(block.item);
+      if (isProduct(text)) return used(at(orderCardHtml(block.item, header), block.item));
+      return at(itemHtml(block.item), block.item);
     }).join('');
   }
 }

@@ -174,3 +174,60 @@ export async function writeCells(sheetName, cells) {
     body: { valueInputOption: 'USER_ENTERED', data },
   });
 }
+
+/** 分頁名稱 → sheetId（改底色要用）；查一次就記住 */
+const sheetIds = new Map();
+export async function getSheetId(name) {
+  if (sheetIds.has(name)) return sheetIds.get(name);
+  const data = await api(`?fields=${encodeURIComponent('sheets.properties(sheetId,title)')}`);
+  for (const s of data.sheets || []) sheetIds.set(s.properties.title, s.properties.sheetId);
+  if (!sheetIds.has(name)) throw new Error(`找不到「${name}」分頁`);
+  return sheetIds.get(name);
+}
+
+/** 一欄連續寫好幾格：從第 startRow 列（1 起算）往下寫 values（同電腦版用 USER_ENTERED） */
+export async function writeColumn(sheetName, col, startRow, values) {
+  const letter = columnLetter(col);
+  await api('/values:batchUpdate', {
+    method: 'POST',
+    body: {
+      valueInputOption: 'USER_ENTERED',
+      data: [{
+        range: `${quoteSheet(sheetName)}!${letter}${startRow}:${letter}${startRow + values.length - 1}`,
+        majorDimension: 'COLUMNS',
+        values: [values.map((v) => v ?? '')],
+      }],
+    },
+  });
+}
+
+/** 「#rrggbb」→ Sheets API 的顏色（0~1）；null 是白色（同電腦版清掉標記的做法） */
+function apiColor(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  if (!m) return { red: 1, green: 1, blue: 1 };
+  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16) / 255);
+  return { red: r, green: g, blue: b };
+}
+
+/** 一欄連續幾格的底色：從第 startRow 列（1 起算）往下，colors 是 #rrggbb 或 null */
+export async function setColumnBackgrounds(sheetName, col, startRow, colors) {
+  const sheetId = await getSheetId(sheetName);
+  await api(':batchUpdate', {
+    method: 'POST',
+    body: {
+      requests: [{
+        updateCells: {
+          range: {
+            sheetId,
+            startRowIndex: startRow - 1,
+            endRowIndex: startRow - 1 + colors.length,
+            startColumnIndex: col,
+            endColumnIndex: col + 1,
+          },
+          rows: colors.map((hex) => ({ values: [{ userEnteredFormat: { backgroundColor: apiColor(hex) } }] })),
+          fields: 'userEnteredFormat.backgroundColor',
+        },
+      }],
+    },
+  });
+}

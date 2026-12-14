@@ -442,8 +442,49 @@ html[data-font="1"] .row-calc .row-side, html[data-font="2"] .row-calc .row-side
 .it-tilde { color: #ff8c00; }
 .it-dash { color: var(--dark-blue); }
 .it-sep { height: 0; border-top: 2px dashed #c9c6bf; margin: 6px 0; }
-/* 解鎖後才出現：分隔線以下的訂單（標題跟上面的清單用虛線隔開，橘字同其他「解鎖才有」的東西） */
-.below-head { margin: 20px 0 10px; padding-top: 12px; border-top: 2px dashed #c9c6bf; color: var(--orange); font-weight: 600; font-size: 15px; }
+/* 解鎖後的機台明細：可以拖動的分隔線（橘色同其他「解鎖才有」的東西），線以下的訂單變淡 */
+.cut-bar {
+  display: flex; align-items: center; gap: 8px;
+  margin: 6px 0; padding: 6px 6px;
+  border-top: 2px dashed var(--orange); border-bottom: 2px dashed var(--orange);
+  background: #fff4e8; border-radius: 10px;
+  color: var(--orange); font-weight: 700; font-size: 15px;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+  position: relative; z-index: 2;
+}
+.cut-bar.dragging { cursor: grabbing; box-shadow: 0 6px 18px rgba(0,0,0,.18); opacity: .95; }
+.cut-label { display: flex; align-items: center; gap: 6px; }
+.cut-grip { font-size: 18px; line-height: 1; }
+.cut-hint { flex: 1; font-size: 12px; font-weight: 400; color: var(--muted); }
+.cut-step {
+  flex: none; width: 40px; height: 34px; border: 0; border-radius: 8px;
+  background: #fff; color: var(--orange); font-size: 14px; cursor: pointer;
+  box-shadow: 0 0 0 1px #f0d2b0;
+}
+.cut-bar ~ li { opacity: .55; }
+body.cut-dragging { user-select: none; -webkit-user-select: none; }
+/* 拖動中：放開的話會插在哪裡 */
+.cut-edit > li.cut-drop { box-shadow: 0 -4px 0 0 var(--orange), 0 0 0 1px var(--line); }
+.cut-edit > li.it-sep.cut-drop, .cut-edit > li.it-group.cut-drop { box-shadow: 0 -4px 0 0 var(--orange); }
+.cut-edit.cut-drop-end { padding-bottom: 6px; border-bottom: 4px solid var(--orange); }
+/* 移動之後才出現：取消／儲存，黏在畫面下面（分頁列上方） */
+.cut-actions {
+  position: sticky; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px); z-index: 3;
+  margin-top: 12px; padding: 10px 12px;
+  background: var(--card); border-radius: 12px;
+  box-shadow: 0 0 0 1px #f0d2b0, 0 6px 18px rgba(0,0,0,.12);
+}
+.cut-actions.done { box-shadow: 0 0 0 1px var(--line); }
+.cut-actions .edit-msg, .cut-actions .edit-note { margin: 0 0 8px; }
+.cut-actions .cut-buttons + .edit-msg { margin: 8px 0 0; }
+.cut-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--orange); }
+.cut-buttons { display: flex; gap: 8px; }
+.cut-buttons .menu-btn { margin: 0; flex: 1; }
+.cut-save {
+  flex: 2; border: 0; border-radius: 10px; padding: 9px 14px;
+  background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.cut-buttons button:disabled { opacity: .5; }
 .it-name { color: var(--name-blue); font-weight: 700; }
 /* 品名有產品資料卡的話是連結：顏色不變，加一條淡淡的底線表示可以點 */
 .card-link {

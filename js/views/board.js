@@ -9,6 +9,7 @@
 
 import { esc } from '../util.js';
 import { isLargestFont } from '../prefs.js';
+import { isUnlocked } from '../menu.js';
 
 // 總覽畫面分左右兩列，各自由上往下排：左邊 B廠、右邊 A廠
 const LEFT_COLUMN = ['90', '120', '128', '150a', '180a', '180b', '150c'];
@@ -45,16 +46,21 @@ export function parseProduction(sheet) {
     if (c < 0) return null;
     const cell = (r) => String(values[r]?.[c] ?? '');
     const items = [];
+    // 「----------------------------」分隔線以下的訂單：平常不顯示，解鎖後才列在機台明細最下面
+    const below = [];
+    let cut = false;
     for (let r = 3; r < values.length; r++) {
       const text = cell(r);
       if (!text.trim()) continue;
-      // 「----------------------------」分隔線以下的訂單，手機版主畫面不顯示
-      if (CUT_LINE.test(text.trim())) break;
-      items.push({ text, color: colors[r]?.[c] || null });
+      if (!cut && CUT_LINE.test(text.trim())) {
+        cut = true;
+        continue;
+      }
+      (cut ? below : items).push({ text, color: colors[r]?.[c] || null });
     }
-    return { key, running: cell(1).trim().toUpperCase() === 'TRUE', note: cell(2).trim(), items };
+    return { key, running: cell(1).trim().toUpperCase() === 'TRUE', note: cell(2).trim(), items, below };
   };
-  const empty = (key) => ({ key, running: false, note: '', items: [] });
+  const empty = (key) => ({ key, running: false, note: '', items: [], below: [] });
   return { machines: MACHINES.map((key) => column(key) || empty(key)) };
 }
 
@@ -455,6 +461,8 @@ export class BoardView {
     });
     // 字體大小改了：首頁要換單欄／雙欄
     window.addEventListener('wk:font', () => this.render());
+    // 解鎖／上鎖：機台明細要多出／收起分隔線以下的訂單
+    window.addEventListener('wk:lock', () => this.render());
     // <details> 的 toggle 事件不會往上傳，要用 capture 才收得到
     this.el.addEventListener('toggle', (event) => {
       const fold = event.target.closest?.('[data-fold]');
@@ -566,13 +574,37 @@ export class BoardView {
     else if (machine.running) head = '<span class="badge badge-run">生產中</span>';
     const shown = machine.items.filter((item) => !item.text.trim().startsWith('@'));
     const note = machine.note ? `<div class="machine-note">${esc(machine.note)}</div>` : '';
-    // 「#數量@時數hr,日期」那一行不單獨顯示，拆成數量／總時間／完成日放進它下面那一筆訂單；
-    // 連續、品名相同的訂單預設摺疊成一組（同電腦版），點一下展開
+    const items = shown.length
+      ? `<ul class="items">${this.blocksHtml(shown, machine.key)}</ul>`
+      : '<p class="empty">沒有排程</p>';
+    // 解鎖後：分隔線以下的訂單接在最下面（摺疊的 id 加「~below」，跟上面的分開記）
+    const below = isUnlocked() && machine.below?.length
+      ? `<div class="below-head">分隔線以下的訂單</div>
+         <ul class="items items-below">${this.blocksHtml(machine.below, `${machine.key}~below`)}</ul>`
+      : '';
+    // 右上角顯示第幾台／共幾台，提示可以左右滑
+    const order = this.machineOrder();
+    const pos = order.findIndex((m) => m.key === machine.key);
+    const counter = pos >= 0 ? `<span class="detail-pos">${pos + 1} / ${order.length}</span>` : '';
+    return `
+      <div class="detail-head">
+        <button class="back" type="button" data-back>‹ 全部機台</button>
+        <h2>${esc(label(machine.key))}</h2>${head}${counter}
+      </div>
+      ${note}${items}${below}`;
+  }
+
+  /**
+   * 機台明細的清單內容。
+   * 「#數量@時數hr,日期」那一行不單獨顯示，拆成數量／總時間／完成日放進它下面那一筆訂單；
+   * 連續、品名相同的訂單預設摺疊成一組（同電腦版），點一下展開
+   */
+  blocksHtml(list, foldKey) {
     let header = null;
-    const blocks = groupItems(shown).map((block) => {
+    return groupItems(list).map((block) => {
       if (block.group) {
-        const html = groupHtml(block, machine.key,
-          this.openFolds.has(`${machine.key}|${block.index}|${block.key}`), header);
+        const html = groupHtml(block, foldKey,
+          this.openFolds.has(`${foldKey}|${block.index}|${block.key}`), header);
         header = null;
         return html;
       }
@@ -588,18 +620,5 @@ export class BoardView {
       }
       return itemHtml(block.item);
     }).join('');
-    const items = shown.length
-      ? `<ul class="items">${blocks}</ul>`
-      : '<p class="empty">沒有排程</p>';
-    // 右上角顯示第幾台／共幾台，提示可以左右滑
-    const order = this.machineOrder();
-    const pos = order.findIndex((m) => m.key === machine.key);
-    const counter = pos >= 0 ? `<span class="detail-pos">${pos + 1} / ${order.length}</span>` : '';
-    return `
-      <div class="detail-head">
-        <button class="back" type="button" data-back>‹ 全部機台</button>
-        <h2>${esc(label(machine.key))}</h2>${head}${counter}
-      </div>
-      ${note}${items}`;
   }
 }

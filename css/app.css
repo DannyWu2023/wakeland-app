@@ -387,7 +387,7 @@ html[data-font="1"] .row-calc .row-side, html[data-font="2"] .row-calc .row-side
 .tile-fields div { display: flex; column-gap: 4px; min-width: 0; }
 .tile-fields .clip dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-fields dt { flex: none; }
-.tile-fields .big dt { color: var(--brown); }   /* 原料:、數量:、用量:、位置: 咖啡色（值維持黑字） */
+.tile-fields .big dt { color: var(--brown); }   /* 原料:、數量:、用量:、位置:、箱子:、袋子: 咖啡色（值維持黑字） */
 .tile-fields .raw { color: var(--muted); font-weight: 400; }
 /* 機台明細裡的訂單：同首頁的欄位格式，字大一點 */
 /* 機台明細：大小比例跟首頁卡片一樣（首頁 品名/原料/數量 14px、總時間/完成日 12px；

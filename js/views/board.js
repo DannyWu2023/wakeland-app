@@ -132,11 +132,17 @@ function quantityOf(text) {
 }
 
 // ---------------------------------------------------------------------
-// Mold Info 查表：單重（算「用量」）、模具位置跟產品資料卡連結（「mold_info」欄）
+// Mold Info 查表：單重（算「用量」）、模具位置、箱子／塑膠袋跟產品資料卡連結（「mold_info」欄）
 // 用量：數量 × 單重(g) ÷ 25000（一包 25 公斤）
 // ---------------------------------------------------------------------
 const GRAMS_PER_BAG = 25000;
-let moldRows = [];   // [{ name: 產品名稱(小寫), weight: 單重或 null, place: 模具位置或 '', link: 資料卡網址或 '' }]，setData 時建好
+let moldRows = [];   // [{ name: 產品名稱(小寫), weight: 單重或 null, place: 模具位置或 '', box: 箱子或 '', bag: 袋子或 '', link: 資料卡網址或 '' }]，setData 時建好
+
+/** 「-」「/////」這種是沒填，當成空的 */
+function filled(value) {
+  const text = String(value ?? '').trim();
+  return /^[-/\s]*$/.test(text) ? '' : text;
+}
 
 function buildMoldRows(sheet) {
   const values = sheet?.values || [];
@@ -145,6 +151,8 @@ function buildMoldRows(sheet) {
   if (nameCol < 0) nameCol = header.indexOf('mold_name');
   const weightCol = header.indexOf('重量');
   const placeCol = header.indexOf('模具位置');
+  const boxCol = header.indexOf('箱子');
+  const bagCol = header.indexOf('塑膠袋');
   // 欄名用「包含」比對，同電腦版 ProductInfoCardWindow 的 LINK_COLUMN_KEYWORDS
   const linkCol = header.findIndex((h) => h.toLowerCase().includes('mold_info'));
   if (nameCol < 0) return [];
@@ -154,12 +162,13 @@ function buildMoldRows(sheet) {
     if (!name) continue;
     const weight = weightCol < 0 ? NaN : Number(String(row[weightCol] ?? '').replace(/,/g, '').trim());
     const link = linkCol < 0 ? '' : String(row[linkCol] ?? '').trim();
-    const place = placeCol < 0 ? '' : String(row[placeCol] ?? '').trim();
     list.push({
       name: name.toLowerCase(),
       weight: Number.isFinite(weight) && weight > 0 ? weight : null,
-      // 「-」「/////」這種是沒填，當成空的
-      place: /^[-/\s]*$/.test(place) ? '' : place,
+      place: filled(row[placeCol]),
+      // 「3號箱->」後面沒寫一箱幾個的，箭頭不顯示
+      box: filled(row[boxCol]).replace(/\s*->$/, ''),
+      bag: filled(row[bagCol]).replace(/\s*->$/, ''),
       // 只接受 http(s) 網址，儲存格裡寫的其他東西不當成連結
       link: /^https?:\/\//i.test(link) ? viewerUrl(link) : '',
     });
@@ -218,6 +227,20 @@ function usageField(product, qty) {
 /** 「位置: 北側地板」那一行：Mold Info 的模具位置，查不到就不顯示 */
 function placeField(product) {
   return ['位置', moldValue(product, 'place') || '', 'big'];
+}
+
+/**
+ * 「箱子: 3號箱->200pcs」「袋子: 30*40」那兩行（Mold Info 的箱子、塑膠袋），沒填就不顯示。
+ * 不用 moldValue：這個產品沒填的話，moldValue 會改拿名稱相近的別款，包裝就會是錯的；
+ * 所以有完全同名的就只看同名的，完全沒有同名的才用「包含」比對
+ */
+function packFields(product) {
+  const key = String(product || '').trim().toLowerCase();
+  const same = moldRows.filter((row) => row.name === key);
+  const near = key && key !== '-' && !same.length ? moldRows.find((row) => row.name.includes(key)) : null;
+  const rows = near ? [near] : same;
+  const pick = (field) => rows.find((row) => row[field])?.[field] || '';
+  return [['箱子', pick('box'), 'big'], ['袋子', pick('bag'), 'big']];
 }
 
 /** 數量後面加單位：「5556」→「5556pcs」；不是純數字（例如寫了文字）就原樣顯示 */
@@ -290,6 +313,7 @@ function orderCardHtml(item, header) {
         qtyField(order),
         usageField(order.name, order.qty),
         placeField(order.name),
+        ...packFields(order.name),
         ['總時間', header?.hours, 'muted'],
         ['完成日', header?.date, dueTone(header?.date)],
       ], 'lg')}
@@ -389,6 +413,7 @@ function groupHtml(block, machineKey, open, header) {
               ['數量', pcs(header?.qty || sum), 'big'],
               usageField(block.key, header?.qty || sum),
               placeField(block.key),
+              ...packFields(block.key),
               ['總時間', header?.hours, 'muted'],
               ['完成日', header?.date, dueTone(header?.date)],
             ], 'lg')}

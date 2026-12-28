@@ -132,7 +132,7 @@ function quantityOf(text) {
 }
 
 // ---------------------------------------------------------------------
-// Mold Info 查表：單重（算「用量」）、模具位置、箱子／塑膠袋跟產品資料卡連結（「mold_info」欄）
+// Mold Info 查表：單重（也用來算用量）、模具位置、箱子／塑膠袋跟產品資料卡連結（「mold_info」欄）
 // 用量：數量 × 單重(g) ÷ 25000（一包 25 公斤）
 // ---------------------------------------------------------------------
 const GRAMS_PER_BAG = 25000;
@@ -215,13 +215,17 @@ function productHtml(name, className) {
     : text}</div>`;
 }
 
-/** 「用量: n包」那一行；數量或單重查不到就不顯示。無條件進位到小數點第一位，不低估用料 */
-function usageField(product, qty) {
+/**
+ * 「單重: 5g (共2.8包)」那一行：Mold Info 的單重，後面括號是這張訂單的用量。
+ * 單重查不到就不顯示；算不出數量就只顯示單重。用量無條件進位到小數點第一位，不低估用料
+ */
+function weightField(product, qty) {
   const weight = unitWeightOf(product);
-  const count = Number(String(qty ?? '').replace(/,/g, ''));
-  if (weight === null || !String(qty ?? '').trim() || !Number.isFinite(count)) return ['用量', '', ''];
+  if (weight === null) return ['單重', '', ''];
+  const text = String(qty ?? '').replace(/,/g, '').trim();
+  const count = Number(text);
   const bags = Math.ceil((count * weight / GRAMS_PER_BAG) * 10) / 10;
-  return ['用量', `${bags}包`, 'big'];
+  return ['單重', `${weight}g`, 'big keep', text && Number.isFinite(count) ? `共${bags}包` : ''];
 }
 
 /** 「位置: 北側地板」那一行：Mold Info 的模具位置，查不到就不顯示 */
@@ -230,7 +234,7 @@ function placeField(product) {
 }
 
 /**
- * 「箱子: 3號箱->200pcs」「袋子: 30*40」那兩行（Mold Info 的箱子、塑膠袋），沒填就不顯示。
+ * 「袋子: 30*40」「箱子: 3號箱->200pcs」那兩行（Mold Info 的塑膠袋、箱子），沒填就不顯示。
  * 不用 moldValue：這個產品沒填的話，moldValue 會改拿名稱相近的別款，包裝就會是錯的；
  * 所以有完全同名的就只看同名的，完全沒有同名的才用「包含」比對
  */
@@ -240,7 +244,7 @@ function packFields(product) {
   const near = key && key !== '-' && !same.length ? moldRows.find((row) => row.name.includes(key)) : null;
   const rows = near ? [near] : same;
   const pick = (field) => rows.find((row) => row[field])?.[field] || '';
-  return [['箱子', pick('box'), 'big'], ['袋子', pick('bag'), 'big']];
+  return [['袋子', pick('bag'), 'big'], ['箱子', pick('box'), 'big']];
 }
 
 /** 數量後面加單位：「5556」→「5556pcs」；不是純數字（例如寫了文字）就原樣顯示 */
@@ -311,8 +315,8 @@ function orderCardHtml(item, header) {
       ${fieldListHtml([
         ['原料', order.material, 'big'],
         qtyField(order),
-        usageField(order.name, order.qty),
         placeField(order.name),
+        weightField(order.name, order.qty),
         ...packFields(order.name),
         ['總時間', header?.hours, 'muted'],
         ['完成日', header?.date, dueTone(header?.date)],
@@ -390,7 +394,7 @@ function groupHtml(block, machineKey, open, header) {
     ? '' : String(quantities.reduce((total, q) => total + (q || 0), 0));
   const marked = block.members.some((m) => m.color);
   const id = `${machineKey}|${block.index}|${block.key}`;
-  // 展開後每一筆只列自己的數量跟 remark（品名、原料跟上面一樣，不重複）
+  // 展開後每一筆只列自己的數量跟 remark（品名、原料、單重跟上面一樣，不重複）
   const members = block.members.map((item) => {
     if (!isProduct(item.text)) return itemHtml(item);
     const order = parseOrder(item.text);
@@ -398,7 +402,7 @@ function groupHtml(block, machineKey, open, header) {
     return `
       <li class="it it-order"${style}>
         ${scheduleHtml(order)}
-        ${fieldListHtml([qtyField(order), usageField(block.key, order.qty)], 'lg')}
+        ${fieldListHtml([qtyField(order)], 'lg')}
         ${remarksHtml(order)}
       </li>`;
   }).join('');
@@ -411,8 +415,8 @@ function groupHtml(block, machineKey, open, header) {
             ${fieldListHtml([
               ['原料', orders[0].material, 'big'],
               ['數量', pcs(header?.qty || sum), 'big'],
-              usageField(block.key, header?.qty || sum),
               placeField(block.key),
+              weightField(block.key, header?.qty || sum),
               ...packFields(block.key),
               ['總時間', header?.hours, 'muted'],
               ['完成日', header?.date, dueTone(header?.date)],
@@ -429,7 +433,7 @@ function groupHtml(block, machineKey, open, header) {
 export class BoardView {
   constructor() {
     this.title = '生產排程';
-    // Mold Info 用來查單重（算「用量」）跟產品資料卡連結
+    // Mold Info 用來查單重、用量、位置、箱子／袋子跟產品資料卡連結
     this.sheets = [{ name: 'Production', colors: true }, { name: 'Mold Info', colors: false }];
     this.selected = null;   // 正在看哪一台機台（null = 總覽）
     this.openFolds = new Set();   // 使用者展開了哪幾組（重新整理資料後維持展開）
@@ -600,8 +604,8 @@ export class BoardView {
            ${fieldListHtml([
              ['原料', s.material, 'big clip'],
              ['數量', pcs(qty), 'big'],
-             usageField(s.product, qty),
              placeField(s.product),
+             weightField(s.product, qty),
              ['總時間', header?.hours, 'muted'],
              ['完成日', header?.date, dueTone(header?.date)],
            ])}`

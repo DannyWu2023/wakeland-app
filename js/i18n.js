@@ -69,6 +69,8 @@ const EXACT = {
   '數量:': 'Jumlah:',
   '用量:': 'Pemakaian:',
   '位置:': 'Lokasi:',
+  '箱子:': 'Kemasan:',
+  '袋子:': 'Plastik:',
   '總時間:': 'Total waktu:',
   '完成日:': 'Selesai:',
   // 清單共用
@@ -164,6 +166,14 @@ const PATTERNS = [
     (m) => `Ada yang masuk di versi komputer (${m[1]}). Simpan setelah dia keluar, kalau tidak perubahan ini akan tertimpa`],
   [/^電腦版剛好有人登入（(.+)），這次沒有存檔$/, (m) => `Baru saja ada yang masuk di versi komputer (${m[1]}), tidak disimpan`],
   [/^暫停[,，]\s*(.+)$/, (m) => `Jeda, ${m[1]}`],
+  // 機台明細的箱子：「籃子->120pcs」「料袋->500pcs」「3號箱+隔板*6->1000pcs」「61號箱+2隔板->3pcs」
+  [/^籃子(->[\d.,]+(?:pcs)?)?$/, (m) => `Keranjang${m[1] || ''}`],
+  [/^料袋(->[\d.,]+(?:pcs)?)?$/, (m) => `Karung bahan${m[1] || ''}`],
+  [/^(\d+)號箱(?:\+(\d*)隔板(?:\*(\d+))?)?(->[\d.,]+(?:pcs)?)?$/, (m) => {
+    const dividers = m[2] || m[3];
+    const extra = /隔板/.test(m[0]) ? ` + ${dividers ? `${dividers} ` : ''}sekat` : '';
+    return `Kardus no. ${m[1]}${extra}${m[4] || ''}`;
+  }],
   [/^架子(\d)$/, (m) => `Rak ${m[1]}`],
   [/^架子(\d)-第([一二三四])層$/, (m) => `Rak ${m[1]} - Tingkat ${LAYERS[m[2]]}`],
   [/^D區架子(\d)$/, (m) => `Rak D${m[1]}`],

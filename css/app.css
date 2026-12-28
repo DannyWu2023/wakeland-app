@@ -8,7 +8,7 @@
   --line: #e6e4df;
   --accent: #2e7d32;          /* 運轉中、主要按鈕：跟電腦版的綠一致 */
   --accent-soft: #e3efe3;
-  --brown: #8b4513;           /* 原料／數量／用量／位置的標籤：電腦版主畫面的暖棕色 */
+  --brown: #8b4513;           /* 原料／數量／單重／位置的標籤：電腦版主畫面的暖棕色 */
   --red: #c8140b;
   --red-soft: #f9e4e2;
   --orange: #d9730d;
@@ -387,8 +387,9 @@ html[data-font="1"] .row-calc .row-side, html[data-font="2"] .row-calc .row-side
 .tile-fields div { display: flex; column-gap: 4px; min-width: 0; }
 .tile-fields .clip dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-fields dt { flex: none; }
-.tile-fields .big dt { color: var(--brown); }   /* 原料:、數量:、用量:、位置:、箱子:、袋子: 咖啡色（值維持黑字） */
+.tile-fields .big dt { color: var(--brown); }   /* 原料:、數量:、單重:、位置:、箱子:、袋子: 咖啡色（值維持黑字） */
 .tile-fields .raw { color: var(--muted); font-weight: 400; }
+.tile-fields .keep .raw { display: inline-block; }   /* 單重後面的「(共2.8包)」太長時整個換行，不從中間斷開 */
 /* 機台明細裡的訂單：同首頁的欄位格式，字大一點 */
 /* 機台明細：大小比例跟首頁卡片一樣（首頁 品名/原料/數量 14px、總時間/完成日 12px；
    明細放大成 15px / 13px），remark 跟總時間同一級 */
